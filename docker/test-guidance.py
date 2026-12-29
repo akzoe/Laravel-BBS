@@ -82,15 +82,17 @@ with tempfile.TemporaryDirectory(dir=root / "tmp") as scratch:
     stage_vendor(vendor, copy / "laravel/vendor")
     if worktree:
         raise SystemExit(subprocess.call(["sh", "docker/verify", "offline"], cwd=copy))
-    verify("无 Markdown、Cursor 规则和技能")
+    # Exercise both harmless changes in one full run. Restore the original
+    # spec before testing each independent failure through the same entry point.
+    spec = copy / "Docs/knowledge.openapi.yaml"
+    original = spec.read_text()
+    spec.write_text(original + "\n# description only\n")
+    verify("无 Markdown、Cursor 规则和技能，接口只改注释")
+    spec.write_text(original)
     theme = copy / "zhongkao/assets/css/forum-theme.css"
     css = theme.read_text()
     theme.write_text(css.replace("--forum-ink:", "--forum-wrong:"))
     verify("移除主题变量", "FAIL design")
     theme.write_text(css)
-    spec = copy / "Docs/knowledge.openapi.yaml"
-    original = spec.read_text()
-    spec.write_text(original + "\n# description only\n")
-    verify("只改接口注释")
     spec.write_text(original.replace("/{site}/api/v1/checkout:", "/{site}/api/v1/checkout-other:"))
     verify("更改接口路径", "GET /{site}/api/v1/checkout-other")
