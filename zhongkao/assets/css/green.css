@@ -1,0 +1,684 @@
+/**
+ * Green Theme Stylesheet for Frontend Pages
+ * 前台页面绿色主题样式表
+ * @version 2.3.0
+ * @date 2025-10-30
+ * 
+ * 本文件整合了所有前台页面的内联CSS样式
+ * 组织结构：CSS变量 → 基础样式 → 通用组件 → 表单样式 → 特殊组件 → 页面特定 → Bootstrap覆盖
+ * 
+ * 色值体系：主题色保持 星球，中性色采用 design_system_profile.json 规范
+ * 
+ * 更新记录:
+ * v2.3.0 - 保守应用 JSON 设计规范：中性色、字体、卡片样式、accent 色
+ * v2.2.0 - 新增 Bootstrap 颜色类覆盖，全局应用 星球 色值（success→绿，warning→橙）
+ * v2.1.0 - 色值体系完全统一到 星球.css，新增中性色和文字色变量
+ * v2.0.1 - 删除未使用的 .border-dashed-success 类，为搜索框悬浮样式添加注释
+ * v2.0.0 - 引入 CSS 变量，改用 Bootstrap 容器，保守优化
+ * v1.0.0 - 初始版本，整合所有内联 CSS
+ */
+
+/* ==================== 0. CSS 变量定义 ==================== */
+
+:root {
+    /* === 主题色 - 星球 绿色系（保持不变） === */
+    --theme-primary: #16b998;              /* 星球 主绿色（从 Bootstrap #28a745 改变） */
+    --theme-primary-hover: #14a888;        /* 星球 绿色悬停态 */
+    --theme-primary-light: #16b998;        /* 同主绿色 */
+    --theme-primary-light-hover: #14a888;  /* 同悬停态 */
+    
+    /* === 辅助色 - 星球 橙色系（保持不变） === */
+    --theme-secondary: #f57f59;            /* 星球 橙色（次要色） */
+    --theme-secondary-hover: #e76f49;      /* 星球 橙色悬停态 */
+    --theme-warning: #f57f59;              /* 星球 橙色（警告色，从 #fda956 改变） */
+    --theme-warning-bg: rgba(245, 127, 89, 0.1);  /* 橙色透明背景（从 #fff9f3 改变） */
+    --theme-success-light: #16b998;        /* 星球 绿色 */
+    --theme-success-bg: #e5f4f1;           /* 星球 绿色背景 */
+    
+    /* === 中性色 - 采用 OLD_version 规范 === */
+    --text-primary: #2f3034;               /* 主文字色（OLD_version） */
+    --text-secondary: #5a5c66;             /* 次要文字色（OLD_version） */
+    --text-muted: #8b8e9d;                 /* 弱化文字色（OLD_version text_tertiary） */
+    --text-light: #c5c6cb;                 /* 浅色文字（保留） */
+    --text-link: #567895;                  /* 链接色（保留） */
+    
+    --bg-body: #f0f3f8;                    /* 页面背景（OLD_version） */
+    --bg-white: #FFFFFF;                   /* 白色背景 */
+    --bg-gray: #f5f6f7;                    /* 灰色背景（OLD_version bg-hover） */
+    
+    /* === 边框 - OLD_version 规范 === */
+    --border-color: #e0e0e0;               /* 边框色（OLD_version border-solid） */
+    
+    /* === Accent 强调色 - JSON 规范 === */
+    --accent-blue: #4A90E2;                /* JSON accent.blue（新增） */
+    --accent-red: #D0021B;                 /* JSON accent.red（新增） */
+    
+    /* === 特殊功能色 - 映射到 JSON === */
+    --error-color: #D0021B;                /* 错误/危险色（映射到 JSON accent.red，从 #dc3545 改变） */
+    --error-color-hover: #b00118;          /* 错误色悬停态（调整） */
+    
+    /* === 字体 === */
+    --font-mono: 'Courier New', monospace; /* 等宽字体（邀请码等） */
+}
+
+/* ==================== 1. 基础样式 ==================== */
+
+body {
+    background-color: var(--bg-body);
+    padding-top: 56px;
+    font-family: 'PingFangSC', 'PingFang SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', 'Microsoft YaHei', Arial, sans-serif;  /* OLD_version 字体家族 */
+    font-size: 14px;          /* OLD_version body.fontSize */
+    line-height: 1.6;         /* OLD_version body.lineHeight */
+}
+
+/* 绿色主题链接 */
+a {
+    color: var(--theme-primary);
+}
+
+a:hover {
+    color: var(--theme-primary-hover);
+    text-decoration: none;
+}
+
+/* ==================== 2. 通用组件样式 ==================== */
+
+.home-intro {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem 2rem;
+    margin-bottom: 1.5rem;
+    padding: clamp(1rem, 3vw, 2rem);
+    border-radius: .5rem;
+    background: #0b493f;
+    color: white;
+    overflow-wrap: anywhere;
+}
+
+.home-intro > :first-child { flex: 1 1 28rem; }
+.home-intro p { margin: 0; color: #e1f5ef; font-size: 1rem; }
+.home-intro .intro-label { color: #9aebd5; font-size: .875rem; font-weight: 600; }
+.home-intro h1 {
+    font-size: clamp(1.375rem, 2.4vw, 2rem);
+    font-weight: 700;
+    line-height: 1.4;
+    margin: .4rem 0 .6rem;
+    word-break: keep-all;
+    text-wrap: balance;
+}
+
+.intro-links { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; }
+.intro-links a {
+    color: white;
+    font-size: .9375rem;
+    padding: .625rem 0;
+    text-decoration: underline;
+    text-underline-offset: .25em;
+}
+
+.intro-links a:first-child {
+    background: #c0f6df;
+    color: #083f34;
+    padding-inline: 1rem;
+    font-weight: 600;
+    text-decoration: none;
+    border-radius: .3rem;
+}
+
+.intro-links a:hover { text-decoration: underline; }
+.intro-links a:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+#categories { scroll-margin-top: 5rem; }
+
+/* 2.1 卡片悬停效果 */
+.thread-card {
+    cursor: pointer;
+    transition: background-color 0.15s ease-in-out;
+}
+
+.thread-card:hover {
+    background-color: #f8f9fa;
+}
+
+/* 2.1.1 帖子标题悬停下划线（应用 .text-underline 效果） */
+.thread-card h5 a:hover {
+    text-decoration: underline;
+}
+
+/* 2.1.2 帖子正文预览 - 限制两行显示 */
+.thread-preview {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.5;
+}
+
+/* 2.2 导航链接 */
+.nav-link {
+    color: var(--theme-primary);
+}
+
+.nav-link:hover {
+    color: var(--theme-primary-hover);
+}
+
+.nav-link.active {
+    color: var(--theme-primary);
+    border-color: var(--theme-primary);
+}
+
+/* 2.2.1 首页 Tab 导航样式（Bootstrap 4 原生 + 主题绿色） */
+.nav-tabs .nav-link {
+    color: var(--text-secondary);
+}
+
+.nav-tabs .nav-link:hover {
+    border-color: transparent transparent var(--border-color);
+    color: var(--text-primary);
+}
+
+.nav-tabs .nav-link.active {
+    color: var(--theme-primary);
+    border-color: var(--border-color) var(--border-color) var(--theme-primary);
+    background-color: var(--bg-white);
+}
+
+.nav-tabs .nav-link.active:hover {
+    color: var(--theme-primary);
+    border-color: var(--border-color) var(--border-color) var(--theme-primary);
+}
+
+.home-tabs .nav-link.active,
+.home-tabs .nav-link.active:hover {
+    color: #086653;
+}
+
+/* 2.3 分页链接 */
+.page-link {
+    color: var(--theme-primary);
+}
+
+.page-link:hover {
+    color: #fff;
+    background-color: var(--theme-primary);
+    border-color: var(--theme-primary);
+}
+
+/* 当前激活的分页页码 */
+.page-item.active .page-link {
+    background-color: var(--theme-primary) !important;
+    border-color: var(--theme-primary) !important;
+    color: #fff !important;
+}
+
+/* 2.4 Navbar 样式优化 */
+.forum-brand {
+    min-height: 42px;
+    max-width: min(22rem, calc(100% - 5rem));
+}
+
+.navbar-light .navbar-nav .nav-link {
+    color: var(--text-secondary);  /* 星球 次要文字色 */
+	padding-top: 0;
+    padding-bottom: 0;
+}
+
+.navbar-light .navbar-nav .nav-link:hover,
+.navbar-light .navbar-nav .nav-link:focus {
+    color: var(--theme-primary);
+}
+
+.navbar-light .navbar-nav .nav-link.active {
+    color: var(--theme-primary);
+}
+
+/* 2.4.1 Breadcrumb 面包屑样式 */
+.breadcrumb {
+    font-size: 12px;
+}
+
+.breadcrumb-item {
+    max-width: 300px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* 2.5 搜索框悬浮按钮样式（设计需求） */
+/* 说明：通过负 margin 让搜索按钮悬浮在输入框右侧，而非标准的紧贴布局 */
+/* 用途：实现更简洁的导航栏搜索框视觉效果 */
+.input-group:not(.has-validation) > .form-control:not(:last-child) {
+    border-top-right-radius: .2rem;
+    border-bottom-right-radius: .2rem;
+}
+
+.input-group-append {
+    margin-left: -31px; /* 悬浮效果：按钮覆盖在输入框右侧 */
+    z-index: 3;
+}
+
+/* 2.6 卡片统一样式 - JSON 规范 */
+.card {
+    border-radius: 8px !important;  /* JSON 规范：统一圆角 4-8px */
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);  /* JSON elevation：细微阴影 */
+}
+
+.thread-card {
+    border-radius: 8px;  /* 确保帖子卡片也使用 8px 圆角 */
+}
+
+/* 2.7 Caption 文字样式 - JSON 规范 */
+.text-caption,
+small.text-muted {
+    font-size: 12px;          /* JSON captions.fontSize */
+    color: var(--text-secondary);  /* JSON captions.color */
+}
+
+/* ==================== 3. 布局工具类 ==================== */
+
+/* 3.1 粘性定位 */
+.sticky-top-70 {
+    position: sticky;
+    top: 70px;
+}
+
+/* 3.2 边框圆角 */
+.radius-8 {
+    border-radius: 8px;
+}
+
+/* 3.3 文字装饰工具类 */
+.text-underline {
+    text-decoration: underline !important;
+}
+
+/* 3.5 边框工具类 - JSON 规范 */
+.border-default {
+    border-color: var(--border-color) !important;
+}
+
+/* 3.6 Accent 色工具类 - JSON 规范 */
+.text-accent-blue {
+    color: var(--accent-blue) !important;
+}
+
+.text-accent-red {
+    color: var(--accent-red) !important;
+}
+
+.bg-accent-blue {
+    background-color: var(--accent-blue) !important;
+    color: white !important;  /* 确保文字可读 */
+}
+
+.bg-accent-red {
+    background-color: var(--accent-red) !important;
+    color: white !important;  /* 确保文字可读 */
+}
+
+.badge-info {
+    background-color: var(--accent-blue) !important;  /* 信息徽章使用蓝色 */
+}
+
+/* ==================== 4. 表单样式 ==================== */
+
+/* 4.1 登录表单 */
+.form-signin {
+    max-width: 420px;
+    padding: 15px;
+    margin: 3rem auto;
+}
+
+.form-signin .card {
+    border-radius: 0.5rem;
+}
+
+.login-header {
+    background: linear-gradient(135deg, var(--theme-primary-light), var(--theme-primary-light-hover));
+    color: white;
+    padding: 2.5rem 2rem;
+    border-radius: 0.5rem 0.5rem 0 0;
+}
+
+/* 4.2 注册表单 */
+.form-register {
+    width: 100%;
+    max-width: 420px;
+    padding: 15px;
+    margin: 3rem auto;
+}
+
+.form-register .form-control {
+    position: relative;
+    box-sizing: border-box;
+    height: auto;
+    padding: 12px;
+    font-size: 16px;
+}
+
+.form-register .form-control:focus {
+    z-index: 2;
+}
+
+.register-header {
+    background: linear-gradient(135deg, var(--theme-primary-light), var(--theme-primary-light-hover));
+    color: white;
+    padding: 2.5rem 2rem;
+    border-radius: 0.5rem 0.5rem 0 0;
+}
+
+/* 4.3 邀请码显示框 */
+.invite-code-box {
+    background: var(--theme-success-bg);
+    border: 2px dashed var(--theme-success-light);
+    border-radius: 0.5rem;
+    padding: 1.25rem;
+    font-family: var(--font-mono);
+    font-size: 1.5rem;
+    font-weight: bold;
+    color: var(--theme-success-light);
+    letter-spacing: 3px;
+    text-align: center;
+}
+
+/* ==================== 5. 特殊组件样式 ==================== */
+
+/* 5.1 字符计数器 */
+.char-counter.warning {
+    color: var(--theme-warning);  /* 星球 橙色 */
+}
+
+.char-counter.error {
+    color: var(--error-color);  /* 错误红色 */
+    font-weight: bold;
+}
+
+/* 5.2 支付结果页面 */
+.payment-result-container {
+    max-width: 600px;
+    margin: 0 auto 3rem;
+}
+
+.invite-code-display {
+    font-size: 2rem;
+    font-weight: bold;
+    font-family: var(--font-mono);
+    letter-spacing: 3px;
+    color: var(--theme-success-light);
+    padding: 1.5rem;
+    background: var(--theme-success-bg);
+    border: 2px dashed var(--theme-success-light);
+    border-radius: 8px;
+    text-align: center;
+    margin: 1.5rem 0;
+}
+
+.countdown-progress {
+    height: 8px;
+    border-radius: 4px;
+    overflow: hidden;
+    background: #ecf0f5;  /* 浅灰色（进度条背景） */
+    margin-top: 1rem;
+}
+
+.countdown-progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--theme-primary-light), var(--theme-primary-light-hover));
+    transition: width 1s linear;
+}
+
+.result-header {
+    padding: 3rem 2rem;
+}
+
+/* ==================== 7. 错误页面样式 ==================== */
+
+/* 7.1 错误容器（用于独立错误页） */
+.error-standalone-body {
+    font-family: 'Microsoft YaHei', 'PingFang SC', Helvetica, Arial, sans-serif;
+    background: linear-gradient(135deg, #f5f5f5 0%, #e8f4f8 100%);  /* 浅灰到浅蓝渐变 */
+    color: var(--text-primary);  /* 星球 主文字色 */
+    margin: 0;
+    padding: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.error-container {
+    max-width: 500px;
+    width: 100%;
+    margin: 0 20px;
+    text-align: center;
+}
+
+.error-card {
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+    padding: 40px 30px;
+}
+
+.error-icon {
+    font-size: 64px;
+    color: var(--error-color);  /* 错误红色 */
+    margin-bottom: 20px;
+}
+
+.error-title {
+    font-size: 24px;
+    font-weight: 700;
+    margin: 0 0 15px 0;
+    color: var(--text-primary);  /* 星球 主文字色 */
+}
+
+.error-message {
+    font-size: 16px;
+    color: var(--text-secondary);  /* 星球 次要文字色 */
+    margin-bottom: 30px;
+    line-height: 1.6;
+}
+
+.error-actions {
+    display: flex;
+    gap: 15px;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+/* 7.2 错误页按钮 */
+.error-btn {
+    padding: 12px 24px;
+    border-radius: 6px;
+    text-decoration: none;
+    font-weight: 600;
+    transition: all 0.3s;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.error-btn-primary {
+    background: var(--theme-primary);  /* 星球 主绿色（从蓝色改变） */
+    color: white;
+}
+
+.error-btn-primary:hover {
+    background: var(--theme-primary-hover);  /* 星球 绿色悬停态 */
+    color: white;
+}
+
+.error-btn-secondary {
+    background: var(--text-secondary);  /* 星球 次要文字色（灰色） */
+    color: white;
+}
+
+.error-btn-secondary:hover {
+    background: #545b62;  /* 深化的灰色 */
+    color: white;
+}
+
+/* ==================== 8. 页面特定样式 ==================== */
+
+/* 8.1 帖子详情页 */
+.thread-detail-title {
+    font-size: 1.5rem;
+}
+
+/* ==================== 9. 响应式优化 ==================== */
+
+@media (max-width: 24rem) {
+    .home-tabs .nav-item { flex: 1 1 auto; text-align: center; }
+    .home-tabs .nav-link { padding-inline: .25rem; }
+    .home-tabs .nav-link i { display: none; }
+}
+
+@media (max-width: 768px) {
+    .form-signin,
+    .form-register {
+        padding: 10px;
+    }
+    
+    .payment-result-container {
+        margin: 2rem 15px;
+    }
+    
+    .invite-code-display {
+        font-size: 1.5rem;
+        letter-spacing: 2px;
+    }
+}
+
+@media (min-width: 576px) {
+    .jumbotron {
+        padding: 2rem 2rem;
+    }
+}
+
+/* ==================== 10. Bootstrap 覆盖（星球 色值） ==================== */
+
+/* 说明：Bootstrap 4.6.1 的颜色工具类使用硬编码 + !important
+ * 必须使用 !important 才能覆盖，应用 星球 色值体系
+ */
+
+/* 10.1 Success 类覆盖 - 星球 绿色 */
+.badge-success {
+    background-color: var(--theme-primary) !important;  /* 星球 绿 */
+}
+
+.text-success {
+    color: var(--theme-primary) !important;  /* 星球 绿 */
+}
+
+.bg-success {
+    background-color: var(--theme-primary) !important;  /* 星球 绿 */
+}
+
+.border-success {
+    border-color: var(--theme-primary) !important;  /* 星球 绿 */
+}
+
+.btn-success {
+    background-color: var(--theme-primary) !important;  /* 星球 绿 */
+    border-color: var(--theme-primary) !important;
+}
+
+.btn-success:hover,
+.btn-success:focus,
+.btn-success:active {
+    background-color: var(--theme-primary-hover) !important;  /* 星球 绿悬停 */
+    border-color: var(--theme-primary-hover) !important;
+}
+
+.btn-outline-success {
+    color: var(--theme-primary) !important;
+    border-color: var(--theme-primary) !important;
+}
+
+.btn-outline-success:hover,
+.btn-outline-success:focus,
+.btn-outline-success:active {
+    background-color: var(--theme-primary) !important;
+    border-color: var(--theme-primary) !important;
+    color: white !important;
+}
+
+/* 10.2 Primary 类覆盖 - 星球 绿色 */
+.btn-primary {
+    background-color: var(--theme-primary) !important;  /* 星球 绿 */
+    border-color: var(--theme-primary) !important;
+}
+
+.btn-primary:hover,
+.btn-primary:focus,
+.btn-primary:active {
+    background-color: var(--theme-primary-hover) !important;  /* 星球 绿悬停 */
+    border-color: var(--theme-primary-hover) !important;
+}
+
+.btn-outline-primary {
+    color: var(--theme-primary) !important;
+    border-color: var(--theme-primary) !important;
+}
+
+.btn-outline-primary:hover,
+.btn-outline-primary:focus,
+.btn-outline-primary:active {
+    background-color: var(--theme-primary) !important;
+    border-color: var(--theme-primary) !important;
+    color: white !important;
+}
+
+/* 10.3 Warning 类覆盖 - 星球 橙色 */
+.badge-warning {
+    background-color: var(--theme-warning) !important;  /* 星球 橙 */
+    color: white !important;  /* 确保文字可读 */
+}
+
+.text-warning {
+    color: var(--theme-warning) !important;  /* 星球 橙 */
+}
+
+.bg-warning {
+    background-color: var(--theme-warning) !important;  /* 星球 橙 */
+}
+
+.border-warning {
+    border-color: var(--theme-warning) !important;  /* 星球 橙 */
+}
+
+.btn-warning {
+    background-color: var(--theme-warning) !important;  /* 星球 橙 */
+    border-color: var(--theme-warning) !important;
+    color: white !important;
+}
+
+.btn-warning:hover,
+.btn-warning:focus,
+.btn-warning:active {
+    background-color: var(--theme-secondary-hover) !important;  /* 星球 橙悬停 */
+    border-color: var(--theme-secondary-hover) !important;
+}
+
+.btn-outline-warning {
+    color: var(--theme-warning) !important;
+    border-color: var(--theme-warning) !important;
+}
+
+.btn-outline-warning:hover,
+.btn-outline-warning:focus,
+.btn-outline-warning:active {
+    background-color: var(--theme-warning) !important;
+    border-color: var(--theme-warning) !important;
+    color: white !important;
+}
+
+.container.py-5 .alert-success {
+    background-color: var(--theme-success-bg) !important;  /* 星球 绿背景 */
+    border-color: var(--theme-primary) !important;
+    color: var(--theme-primary) !important;
+}

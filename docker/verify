@@ -1,0 +1,45 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+
+case "${1:-offline}" in
+    -h|--help)
+        echo 'docker/verify [syntax|worktree|offline|ci|release|properties [commit-or-domain]]'
+        echo 'syntax: shell and PHP 8.3+ syntax only, no dependencies or containers'
+        echo 'worktree: run offline checks in a scratch copy with matching main worktree dependencies'
+        echo 'offline (default): PHP 8.3+ (DOM, OpenSSL, PDO SQLite), Laravel vendor, Python 3 + PyYAML'
+        echo 'ci: also runs disposable Docker Compose tests, candidate and 10 sites. Test volumes are deleted.'
+        echo 'release: also exercises 100 sites.'
+        exit 0 ;;
+    worktree) [ "$#" -eq 1 ] || exit 2; exec python3 -B docker/test-guidance.py --worktree ;;
+    properties) shift; exec python3 -B docker/properties.py "$@" ;;
+    syntax|offline|ci|release) ;;
+    *) echo 'usage: docker/verify [syntax|worktree|offline|ci|release|properties [commit-or-domain]]' >&2; exit 2 ;;
+esac
+[ "$#" -le 1 ] || exit 2
+
+php_syntax() {
+    find docker zhongkao laravel/src -type f -name '*.php' -exec php -l {} +
+}
+
+for script in docker/forum-local docker/forum-candidate docker/test-admin-isolated docker/verify; do
+    sh -n "$script"
+done
+if [ "${1:-offline}" = syntax ]; then
+    # Older PHP versions only lint the first file of each batch.
+    php -r 'if (PHP_VERSION_ID < 80300) { fwrite(STDERR, "PHP 8.3+ required for batched lint\n"); exit(1); }'
+    php_syntax
+    exit 0
+fi
+echo docker/check-design.php
+php docker/check-design.php
+python3 -B docker/check-openapi.py
+python3 -B docker/run-offline-checks.py
+
+[ "${1:-offline}" != offline ] || exit 0
+sh docker/test-admin-isolated
+sh docker/test-admin-isolated --candidate
+php docker/check-fleet-workflows.php --isolated 10
+if [ "$1" = release ]; then
+    php docker/check-fleet-workflows.php --isolated 100
+fi

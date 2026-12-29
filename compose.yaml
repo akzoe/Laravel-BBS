@@ -1,0 +1,190 @@
+name: forum-php8-test
+
+services:
+  bootstrap:
+    image: mysql:5.7.44
+    platform: linux/amd64
+    network_mode: none
+    entrypoint: [sh, -ec]
+    command:
+      - |
+        umask 077
+        for key_dir in /keys /photography-keys; do
+          for key in db-pass aes-key; do
+            if [ ! -s "$$key_dir/$$key" ]; then
+              openssl rand -hex 24 > "$$key_dir/$$key.new"
+              mv "$$key_dir/$$key.new" "$$key_dir/$$key"
+            fi
+          done
+          chmod 0444 "$$key_dir/db-pass"
+        done
+    volumes:
+      - keys:/keys
+      - photography-keys:/photography-keys
+
+  db:
+    image: mysql:5.7.44
+    platform: linux/amd64
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+    environment:
+      MYSQL_DATABASE: forum_test
+      MYSQL_USER: forum_app
+      MYSQL_PASSWORD_FILE: /keys/db-pass
+      MYSQL_RANDOM_ROOT_PASSWORD: 'yes'
+    volumes:
+      - database:/var/lib/mysql
+      - keys:/keys:ro
+    healthcheck:
+      test: [CMD-SHELL, 'MYSQL_PWD="$$(cat /keys/db-pass)" mysql -h 127.0.0.1 -u forum_app forum_test -se "SELECT 1"']
+      interval: 3s
+      timeout: 3s
+      retries: 45
+
+  photography-db:
+    image: mysql:5.7.44
+    platform: linux/amd64
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+    environment:
+      MYSQL_DATABASE: forum_photography
+      MYSQL_USER: photography_app
+      MYSQL_PASSWORD_FILE: /keys/db-pass
+      MYSQL_RANDOM_ROOT_PASSWORD: 'yes'
+    volumes:
+      - photography-database:/var/lib/mysql
+      - photography-keys:/keys:ro
+    healthcheck:
+      test: [CMD-SHELL, 'MYSQL_PWD="$$(cat /keys/db-pass)" mysql -h 127.0.0.1 -u photography_app forum_photography -se "SELECT 1"']
+      interval: 3s
+      timeout: 3s
+      retries: 45
+
+  web:
+    build:
+      context: .
+      network: none
+      dockerfile_inline: |
+        FROM php:8.4-apache
+        RUN docker-php-ext-install pdo_mysql && a2enmod headers rewrite
+        COPY <<'APACHE' /etc/apache2/conf-enabled/forum.conf
+        <Directory /var/www/html>
+            AllowOverride All
+            Options -Indexes
+            <IfDefine !FORUM_CANDIDATE>
+                <FilesMatch "^(payment_notify|payment_return|redirect)\.php$$">
+                    Require all denied
+                </FilesMatch>
+            </IfDefine>
+            <IfDefine FORUM_CANDIDATE>
+                <Files "local-checkout.php">
+                    Require all denied
+                </Files>
+            </IfDefine>
+        </Directory>
+        <IfDefine FORUM_PLATFORM>
+            AliasMatch "^/api/v1(?:/[a-zA-Z0-9_-]+)*/?$$" "/var/www/html/index.php"
+        </IfDefine>
+        <IfDefine !FORUM_PLATFORM>
+            AliasMatch "^/[a-z][a-z0-9-]{0,62}/api/v1(?:/[a-zA-Z0-9_-]+)*/?$$" "/var/www/html/zhongkao/api-v1.php"
+            RedirectMatch 308 "^/sheying$$" "/sheying/"
+            Alias "/sheying/" "/var/www/html/zhongkao/"
+            <Location "/sheying/">
+                SetEnv SITE_URL $${FORUM_PUBLIC_ORIGIN}/sheying
+                SetEnv SITE_NAME "$${PHOTOGRAPHY_SITE_NAME}"
+                SetEnv SITE_TITLE "$${PHOTOGRAPHY_SITE_NAME}"
+                SetEnv DB_HOST photography-db
+                SetEnv DB_NAME forum_photography
+                SetEnv DB_USER photography_app
+                SetEnv DB_PASS $${PHOTOGRAPHY_DB_PASS}
+                SetEnv AES_KEY $${PHOTOGRAPHY_AES_KEY}
+                php_admin_value session.name ForumPhotography
+                php_admin_value session.save_path /var/lib/php/sessions/photography
+            </Location>
+            <IfDefine !FORUM_CANDIDATE>
+                <LocationMatch "^/[a-z][a-z0-9-]{0,62}/github(?:/|$$)">
+                    Require all denied
+                </LocationMatch>
+            </IfDefine>
+        </IfDefine>
+        APACHE
+        WORKDIR /var/www/html/zhongkao
+        COPY laravel/vendor/ /opt/forum-api/vendor/
+        COPY laravel/src/ /opt/forum-api/src/
+        COPY docker/platform/includes/platform-settings.php docker/platform/includes/platform-categories.php /opt/forum-api/
+        COPY zhongkao/*.php zhongkao/.htaccess ./
+        COPY zhongkao/includes/ includes/
+        COPY zhongkao/includes/cache*.php /opt/forum-cache/
+        RUN install -d -m 0700 -o www-data -g www-data /var/cache/forum
+        COPY zhongkao/admin/ admin/
+        COPY zhongkao/api/ api/
+        COPY zhongkao/user/ user/
+        COPY zhongkao/assets/ assets/
+        COPY zhongkao/legal/*.html legal/
+        RUN test ! -e .env && test ! -e cert && test ! -e github && test ! -e logs && test -z "$$(find . -name '.env*' -o -iname '*.pem' -o -iname '*.key' -o -iname '*.p12' -o -iname '*.log')" && install -d -o www-data -g www-data logs && install -d -m 0700 -o www-data -g www-data /var/lib/php/sessions/photography
+    depends_on:
+      db:
+        condition: service_healthy
+      photography-db:
+        condition: service_healthy
+    networks: [frontend, default]
+    ports:
+      - '127.0.0.1:18180:80'
+    environment:
+      FORUM_PUBLIC_ORIGIN: http://127.0.0.1:18180
+      FORUM_CACHE_DIR: /var/cache/forum
+      SITE_URL: http://127.0.0.1:18180/zhongkao
+      PHOTOGRAPHY_SITE_NAME: 本地摄影论坛
+      SITE_NAME: 本地测试论坛
+      SITE_TITLE: 本地测试论坛
+      SITE_DESCRIPTION: PHP 8 本地测试环境
+      DB_HOST: db
+      DB_NAME: forum_test
+      DB_USER: forum_app
+      FORUM_LOCAL_CHECKOUT: '1'
+      FORUM_LIVE_METHODS: ''
+      INVITE_CODE_PRICE: '2'
+      INVITE_CODE_LENGTH: '12'
+      PAYMENT_TIMEOUT: '300'
+      SESSION_LIFETIME: '86400'
+      USERNAME_MIN_LENGTH: '3'
+      USERNAME_MAX_LENGTH: '32'
+      PASSWORD_MIN_LENGTH: '8'
+    volumes:
+      - keys:/keys:ro
+      - photography-keys:/photography-keys:ro
+      - forum-logs:/var/www/html/zhongkao/logs
+      - forum-cache:/var/cache/forum
+      - ./docker/migrations:/opt/migrations:ro
+      - ./docker/release:/opt/release:ro
+    healthcheck:
+      test: [CMD, php, /opt/release/fixed-sites.php, check]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    command:
+      - sh
+      - -ec
+      - |
+        export DB_PASS="$$(cat /keys/db-pass)" AES_KEY="$$(cat /keys/aes-key)"
+        export PHOTOGRAPHY_DB_PASS="$$(cat /photography-keys/db-pass)" PHOTOGRAPHY_AES_KEY="$$(cat /photography-keys/aes-key)"
+        if [ "$$FORUM_LOCAL_CHECKOUT" = 0 ]; then
+          php /opt/release/fixed-sites.php prepare
+          exec apache2-foreground -DFORUM_CANDIDATE
+        fi
+        exec apache2-foreground
+
+networks:
+  frontend: {}
+  default:
+    internal: true
+
+volumes:
+  forum-logs:
+  forum-cache:
+  keys:
+  database:
+  photography-keys:
+  photography-database:

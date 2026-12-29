@@ -1,0 +1,29 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Foundation\Application;
+use Laravel\Boost\BoostServiceProvider;
+use Laravel\Mcp\Server\McpServiceProvider;
+use Laravel\Roster\RosterServiceProvider;
+use Symfony\Component\Console\Input\ArgvInput;
+
+if (!in_array($argv[1] ?? '', ['boost:mcp', 'boost:execute-tool'], true)) {
+    fwrite(STDERR, "This local entry point only supports Laravel Boost MCP.\n");
+    exit(1);
+}
+
+chdir(__DIR__);
+require __DIR__ . '/vendor/autoload.php';
+
+$app = Application::configure(basePath: __DIR__)
+    ->withProviders([
+        McpServiceProvider::class,
+        RosterServiceProvider::class,
+        BoostServiceProvider::class,
+    ], withBootstrapProviders: false)
+    ->create();
+
+$app->useEnvironmentPath(__DIR__ . '/bootstrap');
+exit($app->handleCommand(new ArgvInput()));

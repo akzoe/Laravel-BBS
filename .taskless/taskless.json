@@ -1,0 +1,40 @@
+{
+  "install": {
+    "targets": {
+      ".taskless": {
+        "skills": [
+          "taskless"
+        ],
+        "mode": "canonical"
+      },
+      ".claude": {
+        "skills": [
+          "taskless"
+        ],
+        "mode": "reference"
+      }
+    },
+    "cliVersion": "0.14.0",
+    "launchers": {
+      "@taskless/cli": "0.14.0"
+    },
+    "permissions": {
+      ".claude/settings.json": {
+        "rules": [
+          "Bash(npx @taskless/cli@0.14.0 *)",
+          "Bash(./.taskless/bin/cli.mjs *)"
+        ],
+        "created": true
+      }
+    }
+  },
+  "version": 13,
+  "telemetry": false,
+  "rules": {
+    "reconciledTo": "0.14.0",
+    "engines": {
+      "sg": "0.51.3",
+      "vale": "3.29.0"
+    }
+  }
+}

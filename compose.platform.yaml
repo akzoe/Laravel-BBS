@@ -1,0 +1,60 @@
+services:
+  db:
+    command: [mysqld, --event-scheduler=ON]
+  photography-db:
+    command: [mysqld, --event-scheduler=ON]
+  platform:
+    image: ${COMPOSE_PROJECT_NAME}-web:latest
+    pull_policy: never
+    depends_on:
+      web:
+        condition: service_healthy
+      photography-db:
+        condition: service_healthy
+    networks: [frontend, default]
+    ports:
+      - '127.0.0.1:18181:80'
+    environment:
+      FORUM_CACHE_DIR: /var/cache/forum
+      FORUM_PLATFORM_PASSWORD_FILE: /platform-auth/password
+      FORUM_PLATFORM_SITES: >-
+        {"zhongkao":{"host":"db","database":"forum_test","user":"forum_app","password_file":"/db-auth/zhongkao"},"sheying":{"host":"photography-db","database":"forum_photography","user":"photography_app","password_file":"/db-auth/sheying"}}
+    volumes:
+      - ./docker/platform:/var/www/html:ro
+      - platform-auth:/platform-auth
+      - forum-cache:/var/cache/forum
+      - ./Docs/100-site-posts.jsonl:/opt/100-site-posts.jsonl:ro
+      - ./docker/seed-launch-posts.php:/opt/seed-launch-posts.php:ro
+      - type: volume
+        source: keys
+        target: /db-auth/zhongkao
+        read_only: true
+        volume:
+          subpath: db-pass
+      - type: volume
+        source: photography-keys
+        target: /db-auth/sheying
+        read_only: true
+        volume:
+          subpath: db-pass
+    working_dir: /var/www/html
+    command:
+      - sh
+      - -ec
+      - |
+        umask 077
+        if [ ! -s /platform-auth/password ]; then
+          openssl rand -hex 24 > /platform-auth/password.new
+          mv /platform-auth/password.new /platform-auth/password
+        fi
+        chown root:www-data /platform-auth/password
+        chmod 0440 /platform-auth/password
+        exec apache2-foreground -DFORUM_PLATFORM
+    healthcheck:
+      test: [CMD, php, -r, 'exit(@file_get_contents("http://127.0.0.1/") === false ? 1 : 0);']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  platform-auth:

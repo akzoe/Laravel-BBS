@@ -1,0 +1,230 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+mode=api
+rounds=2
+if [ "$#" -eq 2 ] && [ "$1" = --fleet ] && { [ "$2" = 10 ] || [ "$2" = 100 ]; }; then
+    mode=fleet
+    rounds=1
+    size=$2
+elif [ "$#" -eq 1 ] && [ "$1" = --candidate ]; then
+    mode=candidate
+    rounds=1
+    export FORUM_LIVE_METHODS='' FORUM_PUBLIC_ORIGIN=http://127.0.0.1:18280
+elif [ "$#" -ne 0 ]; then
+    printf 'Usage: docker/test-admin-isolated [--fleet 10|100 | --candidate]\n' >&2
+    exit 2
+fi
+case "$(uname -s)" in
+    Darwin)
+        context=${FORUM_TEST_CONTEXT:-desktop-linux}
+        case "$context" in
+            desktop-linux|colima|colima-wfwf) ;;
+            *) printf 'Expected a local Docker Desktop or Colima test context\n' >&2; exit 2 ;;
+        esac
+        ;;
+    Linux) context=default ;;
+    *) exit 2 ;;
+esac
+mysql_image=mysql:5.7.44
+mysql_platform=linux/amd64
+case "${FORUM_TEST_MYSQL:-5.7.44}" in
+    5.7.44) ;;
+    8.4) mysql_image=mysql:8.4; mysql_platform=linux/arm64 ;;
+    *) exit 2 ;;
+esac
+unset DOCKER_HOST DOCKER_CONTEXT COMPOSE_PROJECT_NAME ADMIN_API_TEST_ORDER_ID ADMIN_API_TEST_SUCCESS_ORDER_ID ADMIN_API_TEST_RECOVER_ORDER_ID
+
+isolated_compose() {
+    if [ "$mode" = candidate ]; then
+        set -- -f compose.candidate.yaml -f "$work/override.yaml" -f "$work/inputs.yaml" "$@"
+    else
+        set -- -f "$work/override.yaml" -f "$work/inputs.yaml" "$@"
+    fi
+    docker --context "$context" compose --env-file /dev/null -p "$project" \
+        -f compose.yaml -f compose.platform.yaml -f compose.sites.yaml "$@"
+}
+
+load_fixtures() {
+    isolated_compose exec -T web php /opt/check-admin-fixtures.php "$1"
+}
+
+run_platform_suite() {
+    isolated_compose exec -T platform cat /platform-auth/password |
+        python3 -I -B docker/test-admin-api.py --isolated "$port" --password-stdin "$@"
+}
+
+start_databases() {
+    for database in db photography-db site-pool; do
+        attempts=0
+        while ! isolated_compose up -d --no-build --wait --wait-timeout 240 "$database"; do
+            container=$(isolated_compose ps -aq "$database")
+            [ -n "$container" ] && [ "$(docker --context "$context" inspect -f '{{.State.ExitCode}}' "$container")" = 139 ] || return 1
+            [ "$attempts" -lt 2 ] || return 1
+            attempts=$((attempts+1))
+            printf 'MySQL amd64 on arm64 exited 139 before fixtures, recreating %s (%s/2)\n' "$database" "$attempts" >&2
+            isolated_compose rm -f -v "$database"
+        done
+    done
+}
+
+fleet_http() {
+    isolated_compose exec -T platform cat /platform-auth/password |
+        python3 -I -B docker/test-fleet-http.py --isolated "$web_port" "$port" "$size" "$1"
+}
+
+cleanup() {
+    status=$?
+    trap - EXIT INT TERM
+    if [ -n "$project" ]; then
+        isolated_compose down --volumes --rmi local --timeout 10 || status=1
+    fi
+    rm -rf "$work"
+    exit "$status"
+}
+
+mkdir -p tmp
+work=$(mktemp -d tmp/forum-api.XXXXXXXX)
+project=''
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+mkdir "$work/legacy"
+cp docker/migrations/apply.php docker/migrations/00[1-4]_*.sql "$work/legacy/"
+cat > "$work/override.yaml" <<EOF
+services:
+  bootstrap: &mysql
+    image: $mysql_image
+    platform: $mysql_platform
+  site-pool-init:
+    <<: *mysql
+  db: &database
+    <<: *mysql
+    user: mysql
+    command: [mysqld, --event-scheduler=ON, --innodb-use-native-aio=0]
+    volumes: [/var/lib/mysql]
+    environment: {MYSQL_INITDB_SKIP_TZINFO: '1'}
+  photography-db: *database
+  site-pool: *database
+  fleet:
+    profiles: [fleet]
+    image: \${COMPOSE_PROJECT_NAME}-web:latest
+    pull_policy: never
+    depends_on:
+      site-pool:
+        condition: service_healthy
+    user: www-data
+    environment:
+      FORUM_FLEET_PROJECT: \${COMPOSE_PROJECT_NAME}
+      FORUM_LOCAL_CHECKOUT: '1'
+      FORUM_PLATFORM_SITES: '{"unused":{"host":"invalid","database":"unused","user":"unused","password_file":"/unused"}}'
+    volumes:
+      - site-pool-auth:/pool-auth:ro
+      - site-pool-directory:/pool-state
+      - recovery-data:/recovery
+      - recovery-key:/recovery-key:ro
+      - ./docker:/suite/docker:ro
+      - ./zhongkao/includes/user_registration.php:/suite/zhongkao/includes/user_registration.php:ro
+      - ./Docs/100-site-posts.jsonl:/suite/Docs/100-site-posts.jsonl:ro
+      - ./zhongkao/includes/local_checkout.php:/suite/zhongkao/includes/local_checkout.php:ro
+  web:
+    healthcheck: &startup
+      start_period: 3s
+      start_interval: 250ms
+    ports: !override
+      - '127.0.0.1::80'
+    environment:
+      FORUM_API_TEST_PROJECT: \${COMPOSE_PROJECT_NAME}
+    volumes:
+      - ./$work/legacy:/opt/legacy-migrations:ro
+      - ./docker/check-admin-fixtures.php:/opt/check-admin-fixtures.php:ro
+  platform:
+    healthcheck: *startup
+    image: \${COMPOSE_PROJECT_NAME}-web:latest
+    ports: !override
+      - '127.0.0.1::80'
+EOF
+
+round=0
+while [ "$round" -lt "$rounds" ]; do
+    round=$((round+1))
+    project="forum-$mode-$(python3 -I -B -c 'import secrets; print(secrets.token_hex(8))')"
+    printf 'Suite %s/%s (%s)\n' "$round" "$rounds" "$project"
+    printf 'services: {}\n' > "$work/inputs.yaml"
+    isolated_compose --profile fleet config --format json | python3 -I -B docker/test-inputs.py "$project" "$work"
+    isolated_compose pull --policy missing db
+    isolated_compose build web
+    isolated_compose run --rm -T --no-deps inputs < "$work/inputs.tar"
+    if [ "$mysql_platform" = linux/amd64 ] && [ "$context" != default ] && [ "$(uname -m)" = arm64 ]; then
+        start_databases
+    fi
+    isolated_compose up -d --no-build --wait --wait-timeout 240
+    address=$(isolated_compose port platform 80)
+    case "$address" in
+        127.0.0.1:*) port=${address##*:} ;;
+        *) printf 'Unexpected platform binding\n' >&2; exit 1 ;;
+    esac
+    web_address=$(isolated_compose port web 80)
+    case "$web_address" in
+        127.0.0.1:*) web_port=${web_address##*:} ;;
+        *) printf 'Unexpected web binding\n' >&2; exit 1 ;;
+    esac
+    if [ "$mode" = candidate ]; then
+        isolated_compose exec -T web php /opt/release/fixed-sites.php verify
+        isolated_compose exec -T --user www-data platform php -r '
+            define("MVP_INIT", true);
+            require "/var/www/html/includes/platform.php";
+            require "/opt/forum-site-pool/admin.php";
+            pool_create_site("trial-candidate");'
+        isolated_compose exec -T --user www-data -e FORUM_LOCAL_SITE=trial-candidate web php /opt/release/fixed-sites.php verify
+        python3 -I -B - "$web_port" "$port" <<'PYTHON'
+import runpy
+import sys
+
+browser = runpy.run_path('docker/test-forum.py')['Browser']
+call = runpy.run_path('docker/test-knowledge.py')['call']
+call(browser(sys.argv[2]), '/api/v1/sites', expected=401)
+web = browser(sys.argv[1])
+for site in ['zhongkao', 'sheying', 'trial-candidate']:
+    base = '/' + site + '/api/v1/'
+    assert call(web, base + 'site')['site_name']
+    assert call(web, base + 'checkout') == {'orders': [], 'offer': {'price': None, 'methods': []}}
+    assert 'threads' in call(web, base + 'threads')
+print('PASS Laravel candidate sites, anonymous access and disabled checkout')
+PYTHON
+        exit 0
+    fi
+    load_fixtures legacy
+    load_fixtures upgrade
+    if [ "$mode" = fleet ]; then
+        isolated_compose run --no-deps --rm -T fleet php /suite/docker/test-invite-database.php --isolated
+        isolated_compose run --no-deps --rm -T fleet php /suite/docker/check-fleet-workflows.php --worker "$size"
+        isolated_compose stop photography-db
+        fleet_http offline
+        isolated_compose up -d --no-deps --wait --wait-timeout 120 photography-db
+        isolated_compose restart site-pool
+        isolated_compose up -d --no-deps --wait --wait-timeout 120 site-pool
+        fleet_http restored
+        exit 0
+    fi
+    isolated_compose exec -T web sh -ec '
+        for action in store disabled hit expire; do
+            for site in zhongkao sheying; do
+                php /opt/check-admin-fixtures.php "cache-$site-$action"
+            done
+        done
+    '
+    printf 'PASS dashboard cache isolation, disabled, hit and expiry\n'
+    result=0
+    run_platform_suite --preflight || result=$?
+    [ "$result" -eq 3 ] || { printf 'Expected missing api_ghost to stop preflight, got %s\n' "$result" >&2; exit 1; }
+    load_fixtures complete
+    run_platform_suite
+    isolated_compose exec -T platform cat /platform-auth/password |
+        python3 -I -B docker/test-forum.py --isolated "$web_port" "$port" "$context" "$(isolated_compose ps -q web)" "$project"
+    load_fixtures replies
+    isolated_compose exec -T platform cat /platform-auth/password |
+        python3 -I -B docker/test-forum-workflows.py --isolated "$web_port" "$port"
+    isolated_compose down --volumes --rmi local --timeout 10
+    project=''
+done

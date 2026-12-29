@@ -1,0 +1,11 @@
+id: no-forum-var-dump
+language: Php
+severity: error
+message: 请勿在论坛请求中使用 var_dump 输出内部调试数据。
+files:
+  - zhongkao/*.php
+  - zhongkao/includes/**/*.php
+rule:
+  any:
+    - pattern: var_dump($$$ARGS)
+    - pattern: '\var_dump($$$ARGS)'

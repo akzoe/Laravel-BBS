@@ -1,0 +1,20 @@
+{
+    "name": "forum/knowledge-api",
+    "description": "Laravel HTTP API for the multi-site forum",
+    "type": "project",
+    "license": "proprietary",
+    "require": {
+        "php": "^8.3",
+        "laravel/framework": "^13.0"
+    },
+    "autoload": {"psr-4": {"Forum\\": "src/"}},
+    "config": {
+        "platform": {"php": "8.3.30"},
+        "sort-packages": true,
+        "allow-plugins": false
+    },
+    "require-dev": {
+        "laravel/boost": "^2.11",
+        "laravel/mcp": "^1.4"
+    }
+}

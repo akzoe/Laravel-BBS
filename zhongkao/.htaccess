@@ -1,0 +1,188 @@
+# MVP安全配置 - 生产环境最终版本v3.0
+# 遵循AGENTS.md规则：简洁、高效、自动化
+# 更新日期：2025-10-02
+# 更新说明：清理后的生产环境配置，移除无用规则，优化安全保护
+
+# ============================================================
+# 1. 核心机密文件保护 - 最高优先级
+# ============================================================
+
+# .env 文件保护（包含所有数据库和支付密钥）
+<Files ".env">
+    Require all denied
+</Files>
+
+# config.php 保护（包含所有配置常量）
+<Files "config.php">
+    Require all denied
+</Files>
+
+# ============================================================
+# 2. 敏感文件类型保护
+# ============================================================
+
+# 禁止访问敏感文件扩展名
+<FilesMatch "\.(log|log\.gz|bak|backup|sql|db|tmp|inc|conf|md)$">
+    Require all denied
+</FilesMatch>
+
+# ============================================================
+# 3. includes 目录核心文件保护
+# ============================================================
+
+# 所有 includes 下的 PHP 文件都不允许直接访问（只能被 require/include）
+<Files "functions.php">
+    Require all denied
+</Files>
+
+<Files "env_loader.php">
+    Require all denied
+</Files>
+
+<Files "parsedown.php">
+    Require all denied
+</Files>
+
+<Files "error.php">
+    Require all denied
+</Files>
+
+<Files "footer.php">
+    Require all denied
+</Files>
+
+# ============================================================
+# 4. admin/common 和 user/common 目录文件保护
+# ============================================================
+
+<Files "auth.php">
+    Require all denied
+</Files>
+
+<Files "header.php">
+    Require all denied
+</Files>
+
+<Files "sidebar.php">
+    Require all denied
+</Files>
+
+# ============================================================
+# 5. 禁止访问隐藏文件
+# ============================================================
+
+# 禁止访问所有隐藏文件（以点开头的文件）
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+
+# 基础安全设置 - MVP最小集
+Options -Indexes
+DirectoryIndex index.php index.html
+
+# ============================================================
+# 6. 会话安全配置（已由 config.php 统一管理）
+# ============================================================
+
+# 注意：Session 配置已在 config.php 中通过 ini_set() 设置
+# 包括：session.cookie_path（多站点隔离）
+# 这里保留基础的 PHP 模块配置作为后备
+
+<IfModule mod_php7.c>
+    php_value session.cookie_httponly 1
+    php_value session.use_strict_mode 1
+</IfModule>
+
+# ============================================================
+# 7. 安全头设置 - 基础保护
+# ============================================================
+
+<IfModule mod_headers.c>
+    # 防止 MIME 类型嗅探
+    Header always set X-Content-Type-Options "nosniff"
+    
+    # 防止页面被嵌入到 iframe（防止点击劫持）
+    Header always set X-Frame-Options "SAMEORIGIN"
+    
+    # XSS 防护（适用于旧浏览器）
+    Header always set X-XSS-Protection "1; mode=block"
+    
+    # 推荐的内容安全策略（可根据需要调整）
+    Header always set Content-Security-Policy "frame-ancestors 'self'"
+</IfModule>
+
+# ============================================================
+# 8. 禁止访问特殊目录（cert 目录除 LICENSE.txt 外）
+# ============================================================
+
+# 禁止访问 cert 目录（证书文件）。FilesMatch 只匹配文件名，无法表达目录，
+# 因此用 RewriteRule 按 URL 路径拦截（需 mod_rewrite，本项目已依赖它）。
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^cert/ - [F,L]
+</IfModule>
+
+# ============================================================
+# 8.1 保护后台 include 目录（按 URL 路径，避免误伤 api/stats.php）
+# ============================================================
+
+<IfModule mod_rewrite.c>
+    RewriteRule ^admin/(?:common|includes)/ - [F,L]
+
+    RewriteCond %{REQUEST_URI} ^((?:/[a-z][a-z0-9-]{0,62})?)/[^/]+\.html$
+    RewriteRule ^[^/]+\.html$ - [E=FORUM_BASE:%1]
+    RewriteRule ^forum-([1-9][0-9]*)-([1-9][0-9]*)\.html$ %{ENV:FORUM_BASE}/category.php?id=$1&page=$2 [L]
+    RewriteRule ^forum-(latest|hot|replies)-([1-9][0-9]*)\.html$ %{ENV:FORUM_BASE}/index.php?tab=$1&page=$2 [L]
+    RewriteRule ^thread-([1-9][0-9]*)-([1-9][0-9]*)-([1-9][0-9]*)\.html$ %{ENV:FORUM_BASE}/thread.php?%{QUERY_STRING}&id=$1&page=$2&prevpage=$3 [L]
+    RewriteRule ^space-(profile|threads|replies|notices|settings)-([1-9][0-9]*)\.html$ %{ENV:FORUM_BASE}/user.php?page=$1&p=$2 [L]
+    RewriteRule ^(login|register|logout|post|support|local-checkout|redirect)\.html$ %{ENV:FORUM_BASE}/$1.php [L]
+    RewriteRule ^search\.html$ %{ENV:FORUM_BASE}/search-result.php [L]
+    RewriteRule ^payment-return\.html$ %{ENV:FORUM_BASE}/payment_return.php [L]
+</IfModule>
+
+# 兜底：文件名匹配常见证书扩展名，覆盖任何位置的同名文件。
+<FilesMatch "\.(pem|p12|cer)$">
+    Require all denied
+</FilesMatch>
+
+<Files "apiclient_key.pem">
+    Require all denied
+</Files>
+
+# ============================================================
+# 9. 防止信息泄露
+# ============================================================
+
+# 禁止显示 PHP 版本信息
+<IfModule mod_php7.c>
+    php_flag expose_php off
+</IfModule>
+
+# ============================================================
+# 10. 性能优化（可选）
+# ============================================================
+
+# 启用 Gzip 压缩
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/plain text/xml text/css text/javascript application/javascript application/json
+</IfModule>
+
+# 浏览器缓存设置
+<IfModule mod_expires.c>
+    ExpiresActive On
+    
+    # 静态资源缓存 1 年
+    ExpiresByType image/jpeg "access plus 1 year"
+    ExpiresByType image/png "access plus 1 year"
+    ExpiresByType image/gif "access plus 1 year"
+    ExpiresByType image/svg+xml "access plus 1 year"
+    ExpiresByType text/css "access plus 1 month"
+    ExpiresByType application/javascript "access plus 1 month"
+    
+    # 字体文件缓存 1 年
+    ExpiresByType font/woff "access plus 1 year"
+    ExpiresByType font/woff2 "access plus 1 year"
+    
+    # HTML 和 PHP 不缓存（动态内容）
+    ExpiresByType text/html "access plus 0 seconds"
+</IfModule>

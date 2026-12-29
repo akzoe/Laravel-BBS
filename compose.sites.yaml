@@ -1,0 +1,95 @@
+services:
+  site-pool-init:
+    image: mysql:5.7.44
+    platform: linux/amd64
+    pull_policy: never
+    network_mode: none
+    entrypoint: [sh, -ec]
+    command:
+      - |
+        umask 077
+        if [ ! -e /pool-auth/admin ]; then
+          openssl rand -hex 32 > /pool-auth/admin.new
+          chmod 0444 /pool-auth/admin.new
+          mv /pool-auth/admin.new /pool-auth/admin
+        fi
+        test -s /pool-auth/admin
+        if [ ! -e /recovery-key/key ]; then
+          test ! -e /recovery/.initialized
+          openssl rand 32 > /recovery-key/key.new
+          mv /recovery-key/key.new /recovery-key/key
+        fi
+        test "$$(wc -c < /recovery-key/key)" -eq 32
+        chown 33:33 /recovery /recovery-key/key
+        chmod 0700 /recovery
+        chmod 0400 /recovery-key/key
+        touch /recovery/.initialized
+        mkdir -p /pool-state/work /pool-state/sites
+        chown 33:33 /pool-state/work /pool-state/sites
+        chmod 0700 /pool-state/work /pool-state/sites
+    volumes:
+      - site-pool-auth:/pool-auth
+      - site-pool-directory:/pool-state
+      - recovery-data:/recovery
+      - recovery-key:/recovery-key
+
+  site-pool:
+    image: mysql:5.7.44
+    platform: linux/amd64
+    pull_policy: never
+    depends_on:
+      site-pool-init:
+        condition: service_completed_successfully
+    networks: [default]
+    command: [--event-scheduler=ON]
+    environment:
+      MYSQL_ROOT_HOST: localhost
+      MYSQL_RANDOM_ROOT_PASSWORD: 'yes'
+      MYSQL_DATABASE: pool_control
+      MYSQL_USER: pool_admin
+      MYSQL_PASSWORD_FILE: /pool-auth/admin
+    volumes:
+      - site-pool-auth:/pool-auth:ro
+      - site-pool-data:/var/lib/mysql
+      - ./docker/site-pool/grants.sql:/docker-entrypoint-initdb.d/10-site-pool.sql:ro
+    healthcheck:
+      test: [CMD-SHELL, 'MYSQL_PWD="$$(cat /pool-auth/admin)" mysql -h127.0.0.1 -u pool_admin pool_control -se "SELECT 1"']
+      interval: 3s
+      timeout: 3s
+      retries: 45
+
+  platform:
+    depends_on:
+      site-pool:
+        condition: service_healthy
+    environment:
+      FORUM_SITE_POOL_INCLUDE: /opt/forum-site-pool/admin.php
+    volumes:
+      - site-pool-auth:/pool-auth:ro
+      - site-pool-directory:/pool-state
+      - recovery-data:/recovery
+      - recovery-key:/recovery-key:ro
+      - ./docker/migrations:/opt/migrations:ro
+      - ./docker/site-pool/admin.php:/opt/forum-site-pool/admin.php:ro
+      - ./docker/site-pool/migrate.php:/opt/forum-site-pool/migrate.php:ro
+
+  web:
+    depends_on:
+      site-pool:
+        condition: service_healthy
+    volumes:
+      - ./docker/site-pool/web.conf:/etc/apache2/conf-enabled/site-pool.conf:ro
+      - ./docker/site-pool/web.php:/opt/forum-site-pool/web.php:ro
+      - type: volume
+        source: site-pool-directory
+        target: /pool-sites
+        read_only: true
+        volume:
+          subpath: sites
+
+volumes:
+  recovery-data:
+  recovery-key:
+  site-pool-auth:
+  site-pool-data:
+  site-pool-directory:

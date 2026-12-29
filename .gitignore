@@ -1,0 +1,18 @@
+# secrets and credentials — never commit
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.crt
+**/cert/
+
+# runtime output
+**/logs/
+tmp/
+**/.DS_Store
+
+# local scratch
+.claude/
+
+/laravel/vendor/

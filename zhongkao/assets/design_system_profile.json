@@ -1,0 +1,134 @@
+{
+    "designSystemProfile": {
+      "name": "Green Planet-style UI",
+      "overarchingStyle": {
+        "colorPalette": {
+          "primary": "#F7B500",
+          "secondary": "#29A753",
+          "neutral": {
+            "background": "#F5F6F7",
+            "surface": "#FFFFFF",
+            "text_primary": "#333333",
+            "text_secondary": "#888888",
+            "text_tertiary": "#B2B2B2",
+            "border": "#EFEFEF"
+          },
+          "accent": {
+            "blue": "#4A90E2",
+            "red": "#D0021B"
+          }
+        },
+        "typography": {
+          "fontFamily": ["sans-serif"],
+          "headings": {
+            "level1": {
+              "fontSize": "18px",
+              "fontWeight": "bold"
+            },
+            "level2": {
+              "fontSize": "16px",
+              "fontWeight": "medium"
+            }
+          },
+          "body": {
+            "fontSize": "14px",
+            "fontWeight": "normal",
+            "lineHeight": "1.5"
+          },
+          "captions": {
+            "fontSize": "12px",
+            "fontWeight": "normal",
+            "color": "#888888"
+          }
+        },
+        "spacing": {
+          "baseUnit": "8px",
+          "padding": {
+            "small": "8px",
+            "medium": "16px",
+            "large": "24px"
+          },
+          "margin": {
+            "small": "8px",
+            "medium": "16px",
+            "large": "24px"
+          },
+          "gutters": "16px"
+        },
+        "visualHierarchy": {
+          "elevation": "Subtle shadows are used on cards and interactive elements to create depth.",
+          "zIndex": "Interactive elements like buttons and navigation bars have a higher z-index to appear above other content.",
+          "emphasis": "Color, font weight, and size are used to draw attention to primary actions and important information."
+        }
+      },
+      "structuralElements": {
+        "layout": {
+          "type": "Two-column layout",
+          "columns": [
+            "Main content area (center)",
+            "Fixed-width sidebar (right)"
+          ],
+          "alignment": "Content is generally top-aligned and left-aligned within containers.",
+          "responsiveness": "The layout appears optimized for desktop views."
+        },
+        "header": {
+          "position": "Fixed at the top",
+          "elements": ["Logo", "Search Bar", "User Profile/Actions"]
+        },
+        "sidebar": {
+          "style": "Vertical navigation with expandable sections.",
+          "itemState": {
+            "default": "Text with icon",
+            "active": "Highlighted background color and bold text."
+          }
+        },
+        "cards": {
+          "style": "Rectangular with rounded corners (approx. 4-8px radius).",
+          "padding": "medium",
+          "shadow": "subtle box-shadow",
+          "components": ["Header", "Content Body", "Footer with actions (e.g., like, comment)"]
+        },
+        "buttons": {
+          "primary": {
+            "style": "Solid fill with primary color",
+            "text": "White text",
+            "shape": "Rounded corners (pilled or approx. 4px)"
+          },
+          "secondary": {
+            "style": "Ghost or outline",
+            "text": "Primary or neutral text color",
+            "shape": "Rounded corners"
+          },
+          "iconButtons": {
+            "style": "Minimal, often just an icon with no border or background."
+          }
+        },
+        "feeds": {
+          "layout": "Single-column chronological or algorithmic feed of content cards.",
+          "separator": "Subtle horizontal line or spacing between posts."
+        }
+      },
+      "otherAttributes": {
+        "iconography": {
+          "style": "Simple, line-based icons.",
+          "size": "Consistent sizing, typically around 16px-24px."
+        },
+        "avatars": {
+          "shape": "Circular",
+          "size": "Varies by context (e.g., small for comments, medium for profiles)."
+        },
+        "modals_popovers": {
+          "backdrop": "Semi-transparent dark overlay.",
+          "container": "Card-style with shadow."
+        },
+        "formElements": {
+          "inputFields": {
+            "style": "Minimalist, with a light border or background, and a clear focus state."
+          }
+        },
+        "tags_badges": {
+          "style": "Pill-shaped with a light background color and colored text."
+        }
+      }
+    }
+  }

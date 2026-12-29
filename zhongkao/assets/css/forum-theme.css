@@ -1,0 +1,21 @@
+:root {
+    --forum-width: 73rem;
+    --forum-canvas: #f4f7fa;
+    --forum-panel: #FFF;
+    --forum-soft: #E8F0F7;
+    --forum-ink: #444;
+    --forum-muted: #666;
+    --forum-accent: #175da4;
+    --forum-accent-dark: #163d65;
+    --forum-border: #C2D5E3;
+    --forum-line: #e2e9ef;
+    --forum-control-border: #758aa0;
+    --forum-focus: #005AB4;
+    --forum-gold: #df7b24;
+    --forum-warm: #fff2d9;
+    --forum-warm-ink: #754713;
+    --forum-heading: #E5EDF2;
+    --forum-menu: #2B7ACD;
+    --forum-font: Tahoma,Helvetica,'Microsoft Yahei',sans-serif;
+    --forum-radius: .1875rem;
+}

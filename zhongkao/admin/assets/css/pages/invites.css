@@ -1,0 +1,405 @@
+@charset "UTF-8";
+/**
+ * 邀请码管理页面专用样式
+ * 原子级重构版本
+ * 
+ * @version 3.0
+ * @date 2025-10-13
+ */
+
+/* ============================================================================
+   页面布局 (Page Layout)
+   ============================================================================ */
+
+.page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1.5rem;
+}
+
+.page-header h1 {
+    margin: 0;
+    font-size: 1.75rem;
+    font-weight: 600;
+}
+
+.page-header h1 i {
+    margin-right: 0.5rem;
+    color: #0d6efd;
+}
+
+.page-actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
+/* ============================================================================
+   统计卡片 (Stats Cards)
+   ============================================================================ */
+
+.card.bg-primary .card-body,
+.card.bg-success .card-body,
+.card.bg-info .card-body,
+.card.bg-warning .card-body {
+    padding: 1.25rem;
+}
+
+.card .fs-4 {
+    font-size: 1.5rem;
+    font-weight: bold;
+    margin-bottom: 0.25rem;
+}
+
+.card .small {
+    font-size: 0.875rem;
+    opacity: 0.9;
+}
+
+.card .fa-2x {
+    font-size: 2rem;
+}
+
+.card .me-3 {
+    margin-right: 1rem;
+}
+
+/* ============================================================================
+   表格样式 (Table Styles)
+   ============================================================================ */
+
+.table-responsive {
+    overflow-x: auto;
+}
+
+.table {
+    margin-bottom: 0;
+}
+
+.table thead th {
+    border-top: none;
+    font-weight: 600;
+    background-color: #f8f9fa;
+    color: #495057;
+    font-size: 0.875rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    padding: 0.75rem;
+    border-bottom: 2px solid #dee2e6;
+}
+
+.table tbody td {
+    padding: 0.75rem;
+    vertical-align: middle;
+}
+
+.table-striped tbody tr:nth-of-type(odd) {
+    background-color: rgba(0, 0, 0, 0.02);
+}
+
+.table-hover tbody tr:hover {
+    background-color: rgba(0, 0, 0, 0.05);
+    transition: background-color 0.2s ease;
+}
+
+/* ============================================================================
+   徽章和状态 (Badges & Status)
+   ============================================================================ */
+
+.badge {
+    font-size: 0.75rem;
+    font-weight: 500;
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.25rem;
+}
+
+.badge-success {
+    background-color: #198754;
+    color: white;
+}
+
+.badge-secondary {
+    background-color: #6c757d;
+    color: white;
+}
+
+.badge-primary {
+    background-color: #0d6efd;
+    color: white;
+}
+
+.badge-danger {
+    background-color: #dc3545;
+    color: white;
+}
+
+.badge-warning {
+    background-color: #ffc107;
+    color: #000;
+}
+
+/* ============================================================================
+   代码块 (Code Block)
+   ============================================================================ */
+
+code {
+    font-size: 0.9rem;
+    padding: 0.2rem 0.4rem;
+    background-color: #f1f3f4;
+    border-radius: 3px;
+    color: #0d6efd;
+    font-family: 'Courier New', Courier, monospace;
+}
+
+code.text-primary {
+    color: #0d6efd !important;
+}
+
+/* ============================================================================
+   按钮组 (Button Groups)
+   ============================================================================ */
+
+.btn-group {
+    display: inline-flex;
+    gap: 0.25rem;
+}
+
+.btn-group .btn {
+    border-radius: 0.25rem;
+}
+
+.btn-sm {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.875rem;
+}
+
+.btn-outline-secondary:hover {
+    background-color: #6c757d;
+    color: white;
+}
+
+.btn-outline-danger:hover {
+    background-color: #dc3545;
+    color: white;
+}
+
+/* ============================================================================
+   表单元素 (Form Elements)
+   ============================================================================ */
+
+.form-label {
+    font-weight: 500;
+    margin-bottom: 0.5rem;
+    font-size: 0.875rem;
+    color: #495057;
+}
+
+.form-control,
+.form-select {
+    font-size: 0.875rem;
+    padding: 0.5rem 0.75rem;
+}
+
+.form-text {
+    font-size: 0.8125rem;
+    color: #6c757d;
+}
+
+/* ============================================================================
+   工具类 (Utility Classes)
+   ============================================================================ */
+
+.text-muted {
+    color: #6c757d !important;
+}
+
+.text-center {
+    text-align: center;
+}
+
+.py-4 {
+    padding-top: 1.5rem !important;
+    padding-bottom: 1.5rem !important;
+}
+
+.mb-3 {
+    margin-bottom: 1rem !important;
+}
+
+.mb-4 {
+    margin-bottom: 1.5rem !important;
+}
+
+.ms-2 {
+    margin-left: 0.5rem !important;
+}
+
+.fa-3x {
+    font-size: 3rem;
+}
+
+.d-flex {
+    display: flex !important;
+}
+
+.align-items-center {
+    align-items: center !important;
+}
+
+.justify-content-between {
+    justify-content: space-between !important;
+}
+
+/* ============================================================================
+   响应式设计 (Responsive Design)
+   ============================================================================ */
+
+@media (max-width: 768px) {
+    .page-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 1rem;
+    }
+    
+    .page-actions {
+        width: 100%;
+        flex-direction: column;
+    }
+    
+    .page-actions .btn {
+        width: 100%;
+    }
+    
+    .table {
+        font-size: 0.8125rem;
+    }
+    
+    .table thead th,
+    .table tbody td {
+        padding: 0.5rem;
+    }
+    
+    .btn-sm {
+        padding: 0.2rem 0.4rem;
+        font-size: 0.75rem;
+    }
+}
+
+/* ============================================================================
+   模态框 (Modal)
+   ============================================================================ */
+
+.modal-header {
+    background-color: #f8f9fa;
+    border-bottom: 1px solid #dee2e6;
+}
+
+.modal-title {
+    font-weight: 600;
+    color: #212529;
+}
+
+.modal-footer {
+    background-color: #f8f9fa;
+    border-top: 1px solid #dee2e6;
+}
+
+/* ============================================================================
+   复选框样式 (Checkbox Styles)
+   ============================================================================ */
+
+input[type="checkbox"] {
+    cursor: pointer;
+    width: 16px;
+    height: 16px;
+}
+
+input[type="checkbox"]:checked {
+    accent-color: #0d6efd;
+}
+
+/* ============================================================================
+   空状态 (Empty State)
+   ============================================================================ */
+
+.empty-state {
+    text-align: center;
+    padding: 3rem 1rem;
+    color: #6c757d;
+}
+
+.empty-state i {
+    margin-bottom: 1rem;
+    opacity: 0.5;
+}
+
+/* ============================================================================
+   动画效果 (Animations)
+   ============================================================================ */
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.card {
+    animation: fadeIn 0.3s ease;
+}
+
+/* ============================================================================
+   打印样式 (Print Styles)
+   ============================================================================ */
+
+@media print {
+    .page-actions,
+    .btn,
+    .btn-group,
+    input[type="checkbox"],
+    .modal {
+        display: none !important;
+    }
+    
+    .table {
+        font-size: 10pt;
+    }
+    
+    .card {
+        break-inside: avoid;
+    }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

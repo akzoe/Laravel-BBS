@@ -1,0 +1,36 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+
+case "$(uname -s)" in
+    Darwin) context=desktop-linux ;;
+    Linux) context=default ;;
+    *) printf '需要 macOS 或 Linux。\n' >&2; exit 2 ;;
+esac
+unset DOCKER_HOST DOCKER_CONTEXT
+
+candidate_compose() {
+    COMPOSE_DISABLE_ENV_FILE=1 docker --context "$context" compose -p forum-php8-candidate \
+        -f compose.yaml -f compose.platform.yaml -f compose.sites.yaml -f compose.candidate.yaml "$@"
+}
+
+case "${1:-}" in
+    up)
+        candidate_compose config --quiet
+        candidate_compose pull --policy missing db
+        candidate_compose build web
+        candidate_compose up -d --no-build --wait --wait-timeout 240
+        candidate_compose exec -T web php /opt/release/fixed-sites.php verify
+        ;;
+    check)
+        if [ "$#" -eq 1 ]; then
+            candidate_compose exec -T web php /opt/release/fixed-sites.php verify
+        else
+            candidate_compose exec -T --user www-data -e "FORUM_LOCAL_SITE=${2:?请指定动态站路径名}" web php /opt/release/fixed-sites.php verify
+        fi
+        ;;
+    config) candidate_compose config --quiet ;;
+    status) candidate_compose ps ;;
+    down) candidate_compose down ;;
+    *) printf '%s\n' '用法：docker/forum-candidate up | check [动态站] | config | status | down' >&2; exit 2 ;;
+esac

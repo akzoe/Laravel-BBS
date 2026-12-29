@@ -1,0 +1,53 @@
+name: forum-php8-candidate
+
+services:
+  web:
+    healthcheck: &startup
+      start_period: 3s
+      start_interval: 250ms
+    ports: !override
+      - '127.0.0.1:18280:80'
+    environment:
+      FORUM_PUBLIC_ORIGIN: ${FORUM_PUBLIC_ORIGIN:-http://127.0.0.1:18280}
+      SITE_URL: ${FORUM_PUBLIC_ORIGIN:-http://127.0.0.1:18280}/zhongkao
+      SITE_NAME: 中考论坛
+      SITE_TITLE: 中考论坛
+      SITE_DESCRIPTION: 按版块浏览公开帖子，跟进最新回复。登录后可按标题搜索、发帖和参与讨论。
+      PHOTOGRAPHY_SITE_NAME: 摄影论坛
+      FORUM_LOCAL_CHECKOUT: '0'
+      FORUM_LIVE_METHODS: ${FORUM_LIVE_METHODS:-}
+    volumes:
+      - ./zhongkao/github/dedemao/alipay-master/pc.php:/var/www/html/zhongkao/github/dedemao/alipay-master/pc.php:ro
+      - ./zhongkao/github/dedemao/alipay-master/wap.php:/var/www/html/zhongkao/github/dedemao/alipay-master/wap.php:ro
+      - ./zhongkao/github/dedemao/weixinPay-master/native-v3.php:/var/www/html/zhongkao/github/dedemao/weixinPay-master/native-v3.php:ro
+      - ./zhongkao/github/dedemao/weixinPay-master/jsapi-v3.php:/var/www/html/zhongkao/github/dedemao/weixinPay-master/jsapi-v3.php:ro
+      - ./zhongkao/github/dedemao/weixinPay-master/orderquery_pure.php:/var/www/html/zhongkao/github/dedemao/weixinPay-master/orderquery_pure.php:ro
+      - ./zhongkao/github/davidshimjs/qrcodejs/qrcode.min.js:/var/www/html/zhongkao/github/davidshimjs/qrcodejs/qrcode.min.js:ro
+
+  platform:
+    healthcheck: *startup
+    ports: !override
+      - '127.0.0.1:18281:80'
+    volumes: !override
+      - ./docker/platform:/var/www/html:ro
+      - platform-auth:/platform-auth
+      - forum-cache:/var/cache/forum
+      - recovery-data:/recovery
+      - recovery-key:/recovery-key:ro
+      - type: volume
+        source: keys
+        target: /db-auth/zhongkao
+        read_only: true
+        volume:
+          subpath: db-pass
+      - type: volume
+        source: photography-keys
+        target: /db-auth/sheying
+        read_only: true
+        volume:
+          subpath: db-pass
+      - site-pool-auth:/pool-auth:ro
+      - site-pool-directory:/pool-state
+      - ./docker/migrations:/opt/migrations:ro
+      - ./docker/site-pool/admin.php:/opt/forum-site-pool/admin.php:ro
+      - ./docker/site-pool/migrate.php:/opt/forum-site-pool/migrate.php:ro

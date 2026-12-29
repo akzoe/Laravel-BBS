@@ -1,0 +1,438 @@
+openapi: 3.1.0
+info:
+  title: 多站论坛与知识库管理
+  version: 1.0.0
+  description: |
+    使用目标站点的会话 Cookie。平台操作在平台域名调用，站内操作在论坛域名调用。
+    写入使用对应 session 接口的 csrf。平台、站内管理与会员令牌独立。
+    原平台操作兼容路径 /api/v1/operations/{operation} 沿用平台原有请求和响应格式。
+servers:
+  - url: /
+    description: 当前服务
+paths:
+  /api/v1/session:
+    get:
+      summary: 读取已登录平台管理员的会话令牌
+      responses: &ok
+        '200': { $ref: '#/components/responses/Result' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/v1/sites:
+    get:
+      summary: 列出受管站点和异常站点
+      responses: *ok
+    post:
+      summary: 以当前模板创建动态站点
+      security: &write [{ csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [site]
+              properties:
+                site: { type: string, pattern: '^[a-z][a-z0-9-]{0,62}$' }
+      responses: &created
+        '201': { $ref: '#/components/responses/Result' }
+        default: { $ref: '#/components/responses/Error' }
+  /{site}/api/v1/admin/session:
+    parameters: &site [{ $ref: '#/components/parameters/Site' }]
+    get:
+      summary: 获取固定站管理员的会话令牌
+      responses: *ok
+  /api/v1/sites/{site}/settings:
+    parameters: *site
+    get:
+      summary: 列出六种设置的定义和已保存值
+      responses: *ok
+    post:
+      summary: 新增缺失设置
+      security: *write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [key, value]
+              additionalProperties: false
+              properties:
+                key: { $ref: '#/components/schemas/SettingKey' }
+                value: { $ref: '#/components/schemas/SettingValue' }
+      responses: *created
+  /api/v1/sites/{site}/settings/{key}:
+    parameters:
+      - $ref: '#/components/parameters/Site'
+      - name: key
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/SettingKey' }
+    get:
+      summary: 获取设置及版本
+      responses: *ok
+    patch:
+      summary: 更新设置
+      security: *write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version, value]
+              additionalProperties: false
+              properties:
+                version: { $ref: '#/components/schemas/Version' }
+                value: { $ref: '#/components/schemas/SettingValue' }
+      responses: *ok
+    delete:
+      summary: 删除可选设置
+      security: *write
+      requestBody: &version { $ref: '#/components/requestBodies/Version' }
+      responses: *ok
+  /api/v1/sites/{site}/categories:
+    parameters: *site
+    get:
+      summary: 列出所有栏目和内容数量
+      responses: *ok
+    post:
+      summary: 新增栏目
+      security: *write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Category'
+                - required: [slug, name]
+              unevaluatedProperties: false
+      responses: *created
+  /api/v1/sites/{site}/categories/{id}:
+    parameters: &item
+      - $ref: '#/components/parameters/Site'
+      - $ref: '#/components/parameters/Id'
+    get:
+      summary: 获取栏目及版本
+      responses: *ok
+    patch:
+      summary: 修改栏目、排序或启用状态
+      security: *write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Category'
+                - $ref: '#/components/schemas/Change'
+              unevaluatedProperties: false
+      responses: *ok
+    delete:
+      summary: 删除空栏目
+      security: *write
+      requestBody: *version
+      responses: *ok
+  /api/v1/sites/{site}/threads:
+    parameters: *site
+    get:
+      summary: 检索知识库内容
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+        - $ref: '#/components/parameters/Category'
+        - $ref: '#/components/parameters/Search'
+        - in: query
+          name: status
+          schema: { type: string, enum: [normal, reviewing, rejected, deleted] }
+      responses: *ok
+    post:
+      summary: 直接发布内容
+      security: *write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Thread'
+                - required: [category_id, title, content]
+              unevaluatedProperties: false
+      responses: *created
+  /api/v1/sites/{site}/threads/{id}:
+    parameters: *item
+    get:
+      summary: 读取管理详情及版本
+      responses: *ok
+    patch:
+      summary: 编辑内容或移动栏目
+      security: *write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Thread'
+                - $ref: '#/components/schemas/Change'
+              unevaluatedProperties: false
+      responses: *ok
+    delete:
+      summary: 移入回收站
+      security: *write
+      requestBody: *version
+      responses: *ok
+  /api/v1/sites/{site}/threads/{id}/restore:
+    parameters: *item
+    post:
+      summary: 恢复并公开内容
+      security: *write
+      requestBody: *version
+      responses: *ok
+  /{site}/api/v1/admin/settings:
+    $ref: '#/paths/~1api~1v1~1sites~1{site}~1settings'
+  /{site}/api/v1/admin/settings/{key}:
+    $ref: '#/paths/~1api~1v1~1sites~1{site}~1settings~1{key}'
+  /{site}/api/v1/admin/categories:
+    $ref: '#/paths/~1api~1v1~1sites~1{site}~1categories'
+  /{site}/api/v1/admin/categories/{id}:
+    $ref: '#/paths/~1api~1v1~1sites~1{site}~1categories~1{id}'
+  /{site}/api/v1/admin/threads:
+    $ref: '#/paths/~1api~1v1~1sites~1{site}~1threads'
+  /{site}/api/v1/admin/threads/{id}:
+    $ref: '#/paths/~1api~1v1~1sites~1{site}~1threads~1{id}'
+  /{site}/api/v1/admin/threads/{id}/restore:
+    $ref: '#/paths/~1api~1v1~1sites~1{site}~1threads~1{id}~1restore'
+  /{site}/api/v1/site:
+    parameters: *site
+    get: { summary: 读取公开站点资料, responses: *ok }
+  /{site}/api/v1/categories:
+    parameters: *site
+    get: { summary: 读取已启用栏目, responses: *ok }
+  /{site}/api/v1/session:
+    parameters: *site
+    get: { summary: 获取会员或游客会话令牌, responses: *ok }
+  /{site}/api/v1/register:
+    parameters: *site
+    post:
+      summary: 使用本站邀请码注册
+      security: *write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password, confirm_password, invite_code]
+              properties:
+                username: { type: string, pattern: '^[a-zA-Z0-9_]{3,20}$' }
+                password: { type: string, format: password }
+                confirm_password: { type: string, format: password }
+                invite_code: { type: string }
+      responses: *created
+  /{site}/api/v1/login:
+    parameters: *site
+    post:
+      summary: 登录并更新令牌
+      security: *write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: { type: string }
+                password: { type: string, format: password }
+      responses: *ok
+  /{site}/api/v1/logout:
+    parameters: *site
+    post:
+      summary: 退出本站
+      security: *write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, maxProperties: 0 }
+      responses: *ok
+  /{site}/api/v1/threads:
+    parameters: *site
+    get:
+      summary: 浏览公开内容，登录后可按标题搜索
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+        - $ref: '#/components/parameters/Category'
+        - $ref: '#/components/parameters/Search'
+      responses: *ok
+    post:
+      summary: 按会员权限投稿
+      security: *write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Post'
+                - required: [category_id, title, content]
+              unevaluatedProperties: false
+      responses: *created
+  /{site}/api/v1/threads/{id}:
+    parameters: *item
+    get: { summary: 按访问权限读取帖子, responses: *ok }
+  /{site}/api/v1/threads/{id}/replies:
+    parameters: *item
+    get:
+      summary: 浏览公开回复
+      parameters: [{ $ref: '#/components/parameters/Page' }]
+      responses: *ok
+    post:
+      summary: 回复帖子
+      security: *write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content: { type: string }
+      responses: *created
+  /{site}/api/v1/me/threads:
+    parameters: &history
+      - $ref: '#/components/parameters/Site'
+      - in: query
+        name: p
+        schema: { type: integer, minimum: 1 }
+    get: { summary: 我的帖子, responses: *ok }
+  /{site}/api/v1/me/replies:
+    parameters: *history
+    get: { summary: 我的回复, responses: *ok }
+  /{site}/api/v1/me/notices:
+    parameters: *history
+    get: { summary: 我的提醒, responses: *ok }
+  /{site}/api/v1/checkout:
+    parameters: *site
+    get: { summary: 报价与原浏览器订单摘要, responses: *ok }
+  /{site}/api/v1/support:
+    parameters: *site
+    post:
+      summary: 提交求助并领取查询凭证
+      security: *write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [topic, contact, description]
+              properties:
+                topic: { type: string, enum: [account, recover, refund, other] }
+                contact: { type: string, format: email }
+                description: { type: string, maxLength: 1000 }
+                order_id: { type: string, maxLength: 64 }
+      responses: *created
+  /{site}/api/v1/support/lookup:
+    parameters: *site
+    post:
+      summary: 查询处理进度
+      security: *write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [receipt]
+              properties:
+                receipt: { type: string }
+      responses: *ok
+components:
+  securitySchemes:
+    csrf: { type: apiKey, in: header, name: X-CSRF-Token, description: 与当前 Cookie 会话配对的令牌 }
+  parameters:
+    Site:
+      name: site
+      in: path
+      required: true
+      schema: { type: string, pattern: '^[a-z][a-z0-9-]{0,62}$' }
+      example: zhongkao
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, minimum: 1 }
+    Page: { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+    Size: { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+    Category: { name: category_id, in: query, schema: { type: integer, minimum: 1 } }
+    Search: { name: search, in: query, schema: { type: string, maxLength: 100 } }
+  requestBodies:
+    Version:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [version]
+            additionalProperties: false
+            properties:
+              version: { $ref: '#/components/schemas/Version' }
+  schemas:
+    Version: { type: string, pattern: '^[a-f0-9]{64}$' }
+    Change:
+      type: object
+      required: [version]
+      minProperties: 2
+      properties:
+        version: { $ref: '#/components/schemas/Version' }
+    SettingKey:
+      type: string
+      enum: [site_name, site_title, site_keywords, site_description, invite_code_price, sales_enabled]
+    SettingValue:
+      description: sales_enabled 使用布尔值，其他设置使用字符串
+      type: [string, boolean]
+    Category:
+      type: object
+      properties:
+        slug: { type: string, pattern: '^[a-z0-9][a-z0-9-]{0,95}$' }
+        name: { type: string, minLength: 1, maxLength: 128 }
+        description: { type: string }
+        seo_title: { type: string, maxLength: 255 }
+        seo_description: { type: string }
+        sort_order: { type: integer }
+        is_active: { type: boolean }
+    Post:
+      type: object
+      properties:
+        category_id: { type: integer, minimum: 1 }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        content: { type: string, minLength: 10 }
+        hidden_content: { type: string }
+    Thread:
+      allOf:
+        - $ref: '#/components/schemas/Post'
+        - type: object
+          properties:
+            tags: { type: string, maxLength: 500 }
+            is_sticky: { type: boolean }
+            is_essence: { type: boolean }
+            is_locked: { type: boolean }
+  responses:
+    Result:
+      description: 成功
+      content:
+        application/json:
+          schema: { type: object }
+    Error:
+      description: 请求失败
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error: { type: string }

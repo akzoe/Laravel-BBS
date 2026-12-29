@@ -1,0 +1,66 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+
+compose() {
+    docker --context desktop-linux compose -f compose.yaml -f compose.platform.yaml -f compose.sites.yaml "$@"
+}
+
+usage() {
+    printf '%s\n' '用法：docker/forum-local up | migrate [--status|--apply|--refresh-logins] [站点...] | migrate --backup|--restore|--verify 站点 标签 | seed-posts [站点] | seed-pilots | status | down | admin-password | channel 站点 订单号 paid|unpaid|unknown [UTC付款时间]' >&2
+    exit 2
+}
+
+fixed_site_php() {
+    site=$1
+    shift
+    case "$site" in
+        zhongkao) compose exec -T web sh -ec 'export DB_PASS="$(cat /keys/db-pass)"; exec php "$@"' sh "$@" ;;
+        sheying) compose exec -T web sh -ec 'export SITE_URL=http://127.0.0.1:18180/sheying DB_HOST=photography-db DB_NAME=forum_photography DB_USER=photography_app DB_PASS="$(cat /photography-keys/db-pass)"; exec php "$@"' sh "$@" ;;
+        *) usage ;;
+    esac
+}
+
+migrate_site() {
+    case "$1" in
+        zhongkao|sheying) fixed_site_php "$1" /opt/migrations/migrate.php ;;
+        *) compose exec -T platform php /opt/forum-site-pool/migrate.php "$1" ;;
+    esac
+}
+
+case "${1:-}" in
+    up)
+        compose config --quiet
+        compose up -d --build --wait
+        migrate_site zhongkao
+        migrate_site sheying
+        for db in db photography-db; do
+            compose exec -T "$db" sh -ec 'export MYSQL_PWD="$(cat "$MYSQL_PASSWORD_FILE")"; exec mysql --default-character-set=utf8mb4 -h127.0.0.1 -u"$MYSQL_USER" "$MYSQL_DATABASE"' < docker/local-auth.sql
+        done
+        ;;
+    migrate)
+        shift
+        if [ "$#" -eq 0 ]; then set -- --apply; fi
+        compose exec -T --user www-data platform php /opt/forum-site-pool/migrate.php "$@"
+        ;;
+    down) compose down ;;
+    status) compose ps ;;
+    admin-password) compose exec -T platform cat /platform-auth/password ;;
+    seed-pilots)
+        [ "$#" -eq 1 ] || usage
+        for site in zhongkao coffee sheying; do
+            compose exec -T --user www-data platform php /opt/seed-launch-posts.php "$site"
+        done
+        ;;
+    seed-posts) shift; compose exec -T --user www-data platform php /opt/seed-launch-posts.php "$@" ;;
+    channel)
+        shift
+        site=${1:?请指定子站路径名}
+        shift
+        case "$site" in
+            zhongkao|sheying) fixed_site_php "$site" local-checkout.php "$@" ;;
+            *) compose exec -T -e "FORUM_LOCAL_SITE=$site" web php -d auto_prepend_file=/opt/forum-site-pool/web.php local-checkout.php "$@" ;;
+        esac
+        ;;
+    *) usage ;;
+esac

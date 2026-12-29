@@ -1,0 +1,1405 @@
+{
+  "version": 1,
+  "sites": [
+    {
+      "site": "zhongkao",
+      "group": "学习与益智",
+      "name": "中考",
+      "category": {
+        "slug": "first-steps",
+        "name": "复习计划"
+      },
+      "thread": {
+        "external_id": "launch:zhongkao:intro-v1",
+        "title": "中考入门：复习计划",
+        "body": "把最近两次试卷的错题按知识点、审题和计算分类，先挑出现次数最多的一类做一周练习。"
+      }
+    },
+    {
+      "site": "primary-reading",
+      "group": "学习与益智",
+      "name": "小学阅读",
+      "category": {
+        "slug": "first-steps",
+        "name": "共读记录"
+      },
+      "thread": {
+        "external_id": "launch:primary-reading:intro-v1",
+        "title": "小学阅读入门：共读记录",
+        "body": "读完短文先请孩子复述事件顺序，再找出一句支持自己判断的原文。"
+      }
+    },
+    {
+      "site": "english-listening",
+      "group": "学习与益智",
+      "name": "英语听力",
+      "category": {
+        "slug": "first-steps",
+        "name": "精听"
+      },
+      "thread": {
+        "external_id": "launch:english-listening:intro-v1",
+        "title": "英语听力入门：精听",
+        "body": "先不看字幕听一段一分钟音频，写出关键词，再对照文本找出漏听的连读。"
+      }
+    },
+    {
+      "site": "mandarin",
+      "group": "学习与益智",
+      "name": "普通话",
+      "category": {
+        "slug": "first-steps",
+        "name": "朗读"
+      },
+      "thread": {
+        "external_id": "launch:mandarin:intro-v1",
+        "title": "普通话入门：朗读",
+        "body": "录下同一段短文的两次朗读，先比较停顿，再逐句检查容易混淆的声母。"
+      }
+    },
+    {
+      "site": "calligraphy",
+      "group": "学习与益智",
+      "name": "硬笔书法",
+      "category": {
+        "slug": "first-steps",
+        "name": "基本笔画"
+      },
+      "thread": {
+        "external_id": "launch:calligraphy:intro-v1",
+        "title": "硬笔书法入门：基本笔画",
+        "body": "同一个字写三行，每行只改一个变量：字的大小、笔画间距或重心。"
+      }
+    },
+    {
+      "site": "chess-go",
+      "group": "学习与益智",
+      "name": "围棋",
+      "category": {
+        "slug": "first-steps",
+        "name": "复盘"
+      },
+      "thread": {
+        "external_id": "launch:chess-go:intro-v1",
+        "title": "围棋入门：复盘",
+        "body": "选一盘输棋，只找第一个明显失去主动的回合，摆出两种替代走法再比较。"
+      }
+    },
+    {
+      "site": "chinese-chess",
+      "group": "学习与益智",
+      "name": "中国象棋",
+      "category": {
+        "slug": "first-steps",
+        "name": "残局"
+      },
+      "thread": {
+        "external_id": "launch:chinese-chess:intro-v1",
+        "title": "中国象棋入门：残局",
+        "body": "摆出车对单士的练习局面，记录哪些着法会让防守方获得重复局面的机会。"
+      }
+    },
+    {
+      "site": "sudoku",
+      "group": "学习与益智",
+      "name": "数独",
+      "category": {
+        "slug": "first-steps",
+        "name": "入门技巧"
+      },
+      "thread": {
+        "external_id": "launch:sudoku:intro-v1",
+        "title": "数独入门：入门技巧",
+        "body": "先给空格标候选数，找到某一行中只能落在一个格子的数字，再检查相邻宫。"
+      }
+    },
+    {
+      "site": "puzzles",
+      "group": "学习与益智",
+      "name": "拼图",
+      "category": {
+        "slug": "first-steps",
+        "name": "分类方法"
+      },
+      "thread": {
+        "external_id": "launch:puzzles:intro-v1",
+        "title": "拼图入门：分类方法",
+        "body": "先分出边缘片，再按颜色和纹理归类；对大片纯色用拼片形状做第二次筛选。"
+      }
+    },
+    {
+      "site": "sheying",
+      "group": "手工与艺术",
+      "name": "摄影",
+      "category": {
+        "slug": "first-steps",
+        "name": "光线练习"
+      },
+      "thread": {
+        "external_id": "launch:sheying:intro-v1",
+        "title": "摄影入门：光线练习",
+        "body": "同一个物件分别放在窗边、背光处和灯下拍摄，比较阴影边缘和背景亮度。"
+      }
+    },
+    {
+      "site": "model-kits",
+      "group": "手工与艺术",
+      "name": "模型制作",
+      "category": {
+        "slug": "first-steps",
+        "name": "组装笔记"
+      },
+      "thread": {
+        "external_id": "launch:model-kits:intro-v1",
+        "title": "模型制作入门：组装笔记",
+        "body": "粘合前试拼两个零件，用斜光找接缝，标记需要修整的位置后再拆开处理。"
+      }
+    },
+    {
+      "site": "paper-folding",
+      "group": "手工与艺术",
+      "name": "折纸",
+      "category": {
+        "slug": "first-steps",
+        "name": "基础折法"
+      },
+      "thread": {
+        "external_id": "launch:paper-folding:intro-v1",
+        "title": "折纸入门：基础折法",
+        "body": "练习对角折时先对准两个角，按住中心，再从中心向边缘压平折痕。"
+      }
+    },
+    {
+      "site": "woodcraft",
+      "group": "手工与艺术",
+      "name": "木工",
+      "category": {
+        "slug": "first-steps",
+        "name": "小件设计"
+      },
+      "thread": {
+        "external_id": "launch:woodcraft:intro-v1",
+        "title": "木工入门：小件设计",
+        "body": "先画出木盒的展开图，标明内外尺寸与板厚，再用纸板试拼确认尺寸关系。"
+      }
+    },
+    {
+      "site": "sewing",
+      "group": "手工与艺术",
+      "name": "缝纫",
+      "category": {
+        "slug": "first-steps",
+        "name": "布样测试"
+      },
+      "thread": {
+        "external_id": "launch:sewing:intro-v1",
+        "title": "缝纫入门：布样测试",
+        "body": "用边角布测试三种针距，把样布拉伸后观察缝线是否起皱或断开。"
+      }
+    },
+    {
+      "site": "knitting",
+      "group": "手工与艺术",
+      "name": "编织",
+      "category": {
+        "slug": "first-steps",
+        "name": "密度记录"
+      },
+      "thread": {
+        "external_id": "launch:knitting:intro-v1",
+        "title": "编织入门：密度记录",
+        "body": "先织一块小样并记录洗前、晾干后的宽度，再据此换算起针数。"
+      }
+    },
+    {
+      "site": "embroidery",
+      "group": "手工与艺术",
+      "name": "刺绣",
+      "category": {
+        "slug": "first-steps",
+        "name": "针法练习"
+      },
+      "thread": {
+        "external_id": "launch:embroidery:intro-v1",
+        "title": "刺绣入门：针法练习",
+        "body": "用同一种线在布样上练习回针和轮廓绣，比较两者在急弯处的效果。"
+      }
+    },
+    {
+      "site": "ceramics",
+      "group": "手工与艺术",
+      "name": "陶艺",
+      "category": {
+        "slug": "first-steps",
+        "name": "手捏成型"
+      },
+      "thread": {
+        "external_id": "launch:ceramics:intro-v1",
+        "title": "陶艺入门：手捏成型",
+        "body": "捏杯前先用泥条做厚度样本，成型时从不同位置量壁厚，避免局部过厚。"
+      }
+    },
+    {
+      "site": "watercolor",
+      "group": "手工与艺术",
+      "name": "水彩",
+      "category": {
+        "slug": "first-steps",
+        "name": "色阶"
+      },
+      "thread": {
+        "external_id": "launch:watercolor:intro-v1",
+        "title": "水彩入门：色阶",
+        "body": "用同一种颜料画五格色阶，每格只改变加水量，晾干后再比较深浅。"
+      }
+    },
+    {
+      "site": "sketching",
+      "group": "手工与艺术",
+      "name": "素描",
+      "category": {
+        "slug": "first-steps",
+        "name": "明暗"
+      },
+      "thread": {
+        "external_id": "launch:sketching:intro-v1",
+        "title": "素描入门：明暗",
+        "body": "在单侧灯光下画一个白杯，先划分亮面、交界线和投影，再加中间调。"
+      }
+    },
+    {
+      "site": "illustration",
+      "group": "手工与艺术",
+      "name": "插画",
+      "category": {
+        "slug": "first-steps",
+        "name": "构图"
+      },
+      "thread": {
+        "external_id": "launch:illustration:intro-v1",
+        "title": "插画入门：构图",
+        "body": "用三个邮票大小的草图试排主体、留白和视线方向，再挑一张放大。"
+      }
+    },
+    {
+      "site": "graphic-design",
+      "group": "手工与艺术",
+      "name": "平面设计",
+      "category": {
+        "slug": "first-steps",
+        "name": "版式"
+      },
+      "thread": {
+        "external_id": "launch:graphic-design:intro-v1",
+        "title": "平面设计入门：版式",
+        "body": "同一组标题和正文做左对齐与居中两版，比较读者先看哪里、哪段较易扫读。"
+      }
+    },
+    {
+      "site": "video-editing",
+      "group": "手工与艺术",
+      "name": "视频剪辑",
+      "category": {
+        "slug": "first-steps",
+        "name": "镜头顺序"
+      },
+      "thread": {
+        "external_id": "launch:video-editing:intro-v1",
+        "title": "视频剪辑入门：镜头顺序",
+        "body": "用同一组三个镜头剪两个版本，只改变镜头先后，观察情绪和因果感怎样变化。"
+      }
+    },
+    {
+      "site": "audio-recording",
+      "group": "手工与艺术",
+      "name": "录音",
+      "category": {
+        "slug": "first-steps",
+        "name": "房间测试"
+      },
+      "thread": {
+        "external_id": "launch:audio-recording:intro-v1",
+        "title": "录音入门：房间测试",
+        "body": "用同一句话在空墙边和窗帘旁各录一次，戴耳机比较尾音和底噪。"
+      }
+    },
+    {
+      "site": "guitar",
+      "group": "手工与艺术",
+      "name": "吉他",
+      "category": {
+        "slug": "first-steps",
+        "name": "节拍"
+      },
+      "thread": {
+        "external_id": "launch:guitar:intro-v1",
+        "title": "吉他入门：节拍",
+        "body": "用慢节拍练两个和弦的切换，先保证落在拍点，再提高速度。"
+      }
+    },
+    {
+      "site": "piano",
+      "group": "手工与艺术",
+      "name": "钢琴",
+      "category": {
+        "slug": "first-steps",
+        "name": "分手练习"
+      },
+      "thread": {
+        "external_id": "launch:piano:intro-v1",
+        "title": "钢琴入门：分手练习",
+        "body": "把最难的两小节单独练，左右手各稳定后合手，不从曲首反复开始。"
+      }
+    },
+    {
+      "site": "choral",
+      "group": "手工与艺术",
+      "name": "合唱",
+      "category": {
+        "slug": "first-steps",
+        "name": "排练"
+      },
+      "thread": {
+        "external_id": "launch:choral:intro-v1",
+        "title": "合唱入门：排练",
+        "body": "合唱练习先统一一句话的呼吸点，再在同一拍收尾，录音检查尾音是否整齐。"
+      }
+    },
+    {
+      "site": "poetry",
+      "group": "阅读与人文",
+      "name": "诗歌",
+      "category": {
+        "slug": "first-steps",
+        "name": "改稿"
+      },
+      "thread": {
+        "external_id": "launch:poetry:intro-v1",
+        "title": "诗歌入门：改稿",
+        "body": "写一首只描述一个场景的短诗，删掉抽象形容词后，看画面是否更清楚。"
+      }
+    },
+    {
+      "site": "fiction",
+      "group": "阅读与人文",
+      "name": "小说",
+      "category": {
+        "slug": "first-steps",
+        "name": "人物"
+      },
+      "thread": {
+        "external_id": "launch:fiction:intro-v1",
+        "title": "小说入门：人物",
+        "body": "写一个人物错过公交的短场景，不直说人物性格，用一个选择表现它。"
+      }
+    },
+    {
+      "site": "local-history",
+      "group": "阅读与人文",
+      "name": "地方历史",
+      "category": {
+        "slug": "first-steps",
+        "name": "史料整理"
+      },
+      "thread": {
+        "external_id": "launch:local-history:intro-v1",
+        "title": "地方历史入门：史料整理",
+        "body": "同一地点的旧照片与地方志分开记出处，再用街道名称和建筑位置核对时间。"
+      }
+    },
+    {
+      "site": "family-archive",
+      "group": "阅读与人文",
+      "name": "家庭档案",
+      "category": {
+        "slug": "first-steps",
+        "name": "照片整理"
+      },
+      "thread": {
+        "external_id": "launch:family-archive:intro-v1",
+        "title": "家庭档案入门：照片整理",
+        "body": "扫描老照片后按已知年份归档，不确定的日期单独标记，并保留原文件。"
+      }
+    },
+    {
+      "site": "museum-notes",
+      "group": "阅读与人文",
+      "name": "博物馆",
+      "category": {
+        "slug": "first-steps",
+        "name": "参观笔记"
+      },
+      "thread": {
+        "external_id": "launch:museum-notes:intro-v1",
+        "title": "博物馆入门：参观笔记",
+        "body": "选一件展品记录年代、材料和用途，再区分展牌写明的内容与自己的推测。"
+      }
+    },
+    {
+      "site": "architecture",
+      "group": "阅读与人文",
+      "name": "建筑观察",
+      "category": {
+        "slug": "first-steps",
+        "name": "街区记录"
+      },
+      "thread": {
+        "external_id": "launch:architecture:intro-v1",
+        "title": "建筑观察入门：街区记录",
+        "body": "观察同一街区三栋不同建筑，记录入口位置、窗户比例和人行道的关系。"
+      }
+    },
+    {
+      "site": "urban-walking",
+      "group": "运动与户外",
+      "name": "城市步行",
+      "category": {
+        "slug": "first-steps",
+        "name": "路线笔记"
+      },
+      "thread": {
+        "external_id": "launch:urban-walking:intro-v1",
+        "title": "城市步行入门：路线笔记",
+        "body": "走一条两公里环线，记下遮阴、座椅和过街点，供下一位步行者选路线。"
+      }
+    },
+    {
+      "site": "hiking",
+      "group": "运动与户外",
+      "name": "徒步",
+      "category": {
+        "slug": "first-steps",
+        "name": "路线准备"
+      },
+      "thread": {
+        "external_id": "launch:hiking:intro-v1",
+        "title": "徒步入门：路线准备",
+        "body": "出发前查天气、返程时间和撤退点，把离线地图与路线交给同行人。"
+      }
+    },
+    {
+      "site": "cycling",
+      "group": "运动与户外",
+      "name": "骑行",
+      "category": {
+        "slug": "first-steps",
+        "name": "通勤路线"
+      },
+      "thread": {
+        "external_id": "launch:cycling:intro-v1",
+        "title": "骑行入门：通勤路线",
+        "body": "试骑两条通勤路线，分别记录路口数量、路面和停车条件，再选长期路线。"
+      }
+    },
+    {
+      "site": "running",
+      "group": "运动与户外",
+      "name": "跑步",
+      "category": {
+        "slug": "first-steps",
+        "name": "训练记录"
+      },
+      "thread": {
+        "external_id": "launch:running:intro-v1",
+        "title": "跑步入门：训练记录",
+        "body": "记录同一路线的时间、主观强度和天气，下次用相近条件比较，不只看配速。"
+      }
+    },
+    {
+      "site": "swimming",
+      "group": "运动与户外",
+      "name": "游泳",
+      "category": {
+        "slug": "first-steps",
+        "name": "动作笔记"
+      },
+      "thread": {
+        "external_id": "launch:swimming:intro-v1",
+        "title": "游泳入门：动作笔记",
+        "body": "在有救生员的泳池练习时，记录一次短距离中的换气次数和动作节奏。"
+      }
+    },
+    {
+      "site": "badminton",
+      "group": "运动与户外",
+      "name": "羽毛球",
+      "category": {
+        "slug": "first-steps",
+        "name": "步法"
+      },
+      "thread": {
+        "external_id": "launch:badminton:intro-v1",
+        "title": "羽毛球入门：步法",
+        "body": "沿半场四角慢速走位，回到中心后再开始下一次，先保证落地稳定。"
+      }
+    },
+    {
+      "site": "table-tennis",
+      "group": "运动与户外",
+      "name": "乒乓球",
+      "category": {
+        "slug": "first-steps",
+        "name": "落点"
+      },
+      "thread": {
+        "external_id": "launch:table-tennis:intro-v1",
+        "title": "乒乓球入门：落点",
+        "body": "借助同伴连续供球，给球台划两个落点区，记录十次练习命中数。"
+      }
+    },
+    {
+      "site": "basketball",
+      "group": "运动与户外",
+      "name": "篮球",
+      "category": {
+        "slug": "first-steps",
+        "name": "投篮记录"
+      },
+      "thread": {
+        "external_id": "launch:basketball:intro-v1",
+        "title": "篮球入门：投篮记录",
+        "body": "在三个固定点各投十次，分开记命中数，下次用相同位置比较。"
+      }
+    },
+    {
+      "site": "boardgames",
+      "group": "社区与文化",
+      "name": "桌游",
+      "category": {
+        "slug": "first-steps",
+        "name": "规则教学"
+      },
+      "thread": {
+        "external_id": "launch:boardgames:intro-v1",
+        "title": "桌游入门：规则教学",
+        "body": "讲规则先跑一个完整示例回合，再讲结束条件，记下新手第一次遇到的疑问。"
+      }
+    },
+    {
+      "site": "volunteering",
+      "group": "社区与文化",
+      "name": "社区志愿",
+      "category": {
+        "slug": "first-steps",
+        "name": "活动复盘"
+      },
+      "thread": {
+        "external_id": "launch:volunteering:intro-v1",
+        "title": "社区志愿入门：活动复盘",
+        "body": "活动结束记录到场人数、物品余量和一个需要改的环节，下次逐项验证。"
+      }
+    },
+    {
+      "site": "public-speaking",
+      "group": "社区与文化",
+      "name": "公开表达",
+      "category": {
+        "slug": "first-steps",
+        "name": "演讲练习"
+      },
+      "thread": {
+        "external_id": "launch:public-speaking:intro-v1",
+        "title": "公开表达入门：演讲练习",
+        "body": "把一段三分钟演讲录下来，检查开头是否交代主题，结尾是否给出明确行动。"
+      }
+    },
+    {
+      "site": "language-exchange",
+      "group": "社区与文化",
+      "name": "语言交换",
+      "category": {
+        "slug": "first-steps",
+        "name": "练习计划"
+      },
+      "thread": {
+        "external_id": "launch:language-exchange:intro-v1",
+        "title": "语言交换入门：练习计划",
+        "body": "交换活动按双方语言平分时间，事先约定一方说完再纠正的方式。"
+      }
+    },
+    {
+      "site": "film-club",
+      "group": "社区与文化",
+      "name": "电影讨论",
+      "category": {
+        "slug": "first-steps",
+        "name": "观影札记"
+      },
+      "thread": {
+        "external_id": "launch:film-club:intro-v1",
+        "title": "电影讨论入门：观影札记",
+        "body": "选一个场景记录镜头、声音和人物动作如何一起推动叙事，不只记录剧情。"
+      }
+    },
+    {
+      "site": "nonfiction-reading",
+      "group": "社区与文化",
+      "name": "非虚构阅读",
+      "category": {
+        "slug": "first-steps",
+        "name": "核对观点"
+      },
+      "thread": {
+        "external_id": "launch:nonfiction-reading:intro-v1",
+        "title": "非虚构阅读入门：核对观点",
+        "body": "摘录作者的一项主张，标出依赖的证据，再写下一个可用来反驳的例子。"
+      }
+    },
+    {
+      "site": "comics",
+      "group": "社区与文化",
+      "name": "漫画",
+      "category": {
+        "slug": "first-steps",
+        "name": "分镜"
+      },
+      "thread": {
+        "external_id": "launch:comics:intro-v1",
+        "title": "漫画入门：分镜",
+        "body": "把同一段动作画成三格和六格两版，比较哪一种更容易读懂动作先后。"
+      }
+    },
+    {
+      "site": "conversation-club",
+      "group": "社区与文化",
+      "name": "口语表达",
+      "category": {
+        "slug": "first-steps",
+        "name": "复述练习"
+      },
+      "thread": {
+        "external_id": "launch:conversation-club:intro-v1",
+        "title": "口语表达入门：复述练习",
+        "body": "听完一段两分钟讲述，先用三句话复述，再请对方指出漏掉的事实。"
+      }
+    },
+    {
+      "site": "translation",
+      "group": "社区与文化",
+      "name": "翻译",
+      "category": {
+        "slug": "first-steps",
+        "name": "词句比较"
+      },
+      "thread": {
+        "external_id": "launch:translation:intro-v1",
+        "title": "翻译入门：词句比较",
+        "body": "对同一段短文做直译和意译两版，逐句标出必须保留的事实和可调整的语序。"
+      }
+    },
+    {
+      "site": "scientific-literacy",
+      "group": "社区与文化",
+      "name": "科学阅读",
+      "category": {
+        "slug": "first-steps",
+        "name": "证据核对"
+      },
+      "thread": {
+        "external_id": "launch:scientific-literacy:intro-v1",
+        "title": "科学阅读入门：证据核对",
+        "body": "读到研究新闻时，先找原文中的样本、对照和局限，再写一句可验证的结论。"
+      }
+    },
+    {
+      "site": "math-thinking",
+      "group": "社区与文化",
+      "name": "数学思维",
+      "category": {
+        "slug": "first-steps",
+        "name": "解题比较"
+      },
+      "thread": {
+        "external_id": "launch:math-thinking:intro-v1",
+        "title": "数学思维入门：解题比较",
+        "body": "给一道题写出图解和算式两种做法，对照说明两者各依赖什么条件。"
+      }
+    },
+    {
+      "site": "coffee",
+      "group": "饮食与烹饪",
+      "name": "咖啡",
+      "category": {
+        "slug": "first-steps",
+        "name": "冲煮对比"
+      },
+      "thread": {
+        "external_id": "launch:coffee:intro-v1",
+        "title": "咖啡入门：冲煮对比",
+        "body": "保持豆子、水温和粉水比不变，只调整研磨粗细，比较两杯入口和余味。"
+      }
+    },
+    {
+      "site": "tea",
+      "group": "饮食与烹饪",
+      "name": "茶",
+      "category": {
+        "slug": "first-steps",
+        "name": "冲泡笔记"
+      },
+      "thread": {
+        "external_id": "launch:tea:intro-v1",
+        "title": "茶入门：冲泡笔记",
+        "body": "用同一茶样做两次冲泡，只改变浸泡时间，记录香气和苦涩出现的先后。"
+      }
+    },
+    {
+      "site": "baking",
+      "group": "饮食与烹饪",
+      "name": "烘焙",
+      "category": {
+        "slug": "first-steps",
+        "name": "配方记录"
+      },
+      "thread": {
+        "external_id": "launch:baking:intro-v1",
+        "title": "烘焙入门：配方记录",
+        "body": "一次只改糖量或烤温中的一个，把面团重量、烤盘位置和出炉状态记下来。"
+      }
+    },
+    {
+      "site": "home-cooking",
+      "group": "饮食与烹饪",
+      "name": "家常菜",
+      "category": {
+        "slug": "first-steps",
+        "name": "工作日备餐"
+      },
+      "thread": {
+        "external_id": "launch:home-cooking:intro-v1",
+        "title": "家常菜入门：工作日备餐",
+        "body": "把一道家常菜拆成可提前做的清洗、切配和现做步骤，记录实际耗时。"
+      }
+    },
+    {
+      "site": "vegetarian",
+      "group": "饮食与烹饪",
+      "name": "素食",
+      "category": {
+        "slug": "first-steps",
+        "name": "食材搭配"
+      },
+      "thread": {
+        "external_id": "launch:vegetarian:intro-v1",
+        "title": "素食入门：食材搭配",
+        "body": "用豆类、谷物和两种蔬菜做一道主菜，记录不同食材的口感和调味搭配。"
+      }
+    },
+    {
+      "site": "noodles",
+      "group": "饮食与烹饪",
+      "name": "面食",
+      "category": {
+        "slug": "first-steps",
+        "name": "面团练习"
+      },
+      "thread": {
+        "external_id": "launch:noodles:intro-v1",
+        "title": "面食入门：面团练习",
+        "body": "用相同面粉做两小块面团，只改变加水量，分别记录揉制难度和煮后口感。"
+      }
+    },
+    {
+      "site": "seasonal-food",
+      "group": "饮食与烹饪",
+      "name": "时令食材",
+      "category": {
+        "slug": "first-steps",
+        "name": "采购笔记"
+      },
+      "thread": {
+        "external_id": "launch:seasonal-food:intro-v1",
+        "title": "时令食材入门：采购笔记",
+        "body": "把一周买到的当季蔬菜按价格、使用部位和保存条件记录，再选下周的菜单。"
+      }
+    },
+    {
+      "site": "bento",
+      "group": "饮食与烹饪",
+      "name": "便当",
+      "category": {
+        "slug": "first-steps",
+        "name": "装盒"
+      },
+      "thread": {
+        "external_id": "launch:bento:intro-v1",
+        "title": "便当入门：装盒",
+        "body": "先按主食、配菜和酱汁划分盒内空间，试装一次，检查携带后会不会串味或洒漏。"
+      }
+    },
+    {
+      "site": "kitchen-tools",
+      "group": "饮食与烹饪",
+      "name": "厨具",
+      "category": {
+        "slug": "first-steps",
+        "name": "实测体验"
+      },
+      "thread": {
+        "external_id": "launch:kitchen-tools:intro-v1",
+        "title": "厨具入门：实测体验",
+        "body": "用同一批食材比较两种常用工具的准备时间、清洗时间和收纳空间。"
+      }
+    },
+    {
+      "site": "balcony-garden",
+      "group": "园艺与自然",
+      "name": "阳台园艺",
+      "category": {
+        "slug": "first-steps",
+        "name": "光照记录"
+      },
+      "thread": {
+        "external_id": "launch:balcony-garden:intro-v1",
+        "title": "阳台园艺入门：光照记录",
+        "body": "连续三天记录上午、中午、下午直射光位置，按实际光照给花盆分区。"
+      }
+    },
+    {
+      "site": "indoor-plants",
+      "group": "园艺与自然",
+      "name": "室内植物",
+      "category": {
+        "slug": "first-steps",
+        "name": "养护笔记"
+      },
+      "thread": {
+        "external_id": "launch:indoor-plants:intro-v1",
+        "title": "室内植物入门：养护笔记",
+        "body": "在固定日期记录盆土干湿和新叶情况，再决定何时浇水，不按日历直接浇。"
+      }
+    },
+    {
+      "site": "seed-starting",
+      "group": "园艺与自然",
+      "name": "育苗",
+      "category": {
+        "slug": "first-steps",
+        "name": "发芽记录"
+      },
+      "thread": {
+        "external_id": "launch:seed-starting:intro-v1",
+        "title": "育苗入门：发芽记录",
+        "body": "用同一批种子做两组，只改变播种深度，逐日记录发芽数量。"
+      }
+    },
+    {
+      "site": "composting",
+      "group": "园艺与自然",
+      "name": "堆肥",
+      "category": {
+        "slug": "first-steps",
+        "name": "材料记录"
+      },
+      "thread": {
+        "external_id": "launch:composting:intro-v1",
+        "title": "堆肥入门：材料记录",
+        "body": "记录每次加入的干叶和厨余量，观察含水和气味变化后再调整材料比例。"
+      }
+    },
+    {
+      "site": "birdwatching",
+      "group": "园艺与自然",
+      "name": "观鸟",
+      "category": {
+        "slug": "first-steps",
+        "name": "观察日志"
+      },
+      "thread": {
+        "external_id": "launch:birdwatching:intro-v1",
+        "title": "观鸟入门：观察日志",
+        "body": "记下时间、地点、鸟的体型和叫声，不靠近巢穴，也不公开敏感位置。"
+      }
+    },
+    {
+      "site": "insect-observation",
+      "group": "园艺与自然",
+      "name": "昆虫观察",
+      "category": {
+        "slug": "first-steps",
+        "name": "野外笔记"
+      },
+      "thread": {
+        "external_id": "launch:insect-observation:intro-v1",
+        "title": "昆虫观察入门：野外笔记",
+        "body": "记录观察到昆虫时的植物、时间和行为，拍摄时不要移动它来摆拍。"
+      }
+    },
+    {
+      "site": "astronomy",
+      "group": "园艺与自然",
+      "name": "天文",
+      "category": {
+        "slug": "first-steps",
+        "name": "月面观察"
+      },
+      "thread": {
+        "external_id": "launch:astronomy:intro-v1",
+        "title": "天文入门：月面观察",
+        "body": "选同一地点在不同月相观察明暗交界附近，画下最容易辨认的三个地形。"
+      }
+    },
+    {
+      "site": "weather-log",
+      "group": "园艺与自然",
+      "name": "天气观察",
+      "category": {
+        "slug": "first-steps",
+        "name": "微气候"
+      },
+      "thread": {
+        "external_id": "launch:weather-log:intro-v1",
+        "title": "天气观察入门：微气候",
+        "body": "两支温度计放在同高度的阴影和开阔处，记录读数与环境，别把它当官方预报。"
+      }
+    },
+    {
+      "site": "rocks",
+      "group": "园艺与自然",
+      "name": "岩石观察",
+      "category": {
+        "slug": "first-steps",
+        "name": "野外记录"
+      },
+      "thread": {
+        "external_id": "launch:rocks:intro-v1",
+        "title": "岩石观察入门：野外记录",
+        "body": "先记录颜色、颗粒和层理，拍照留比例尺，不确定名称时保留描述。"
+      }
+    },
+    {
+      "site": "maps",
+      "group": "园艺与自然",
+      "name": "地图阅读",
+      "category": {
+        "slug": "first-steps",
+        "name": "地形练习"
+      },
+      "thread": {
+        "external_id": "launch:maps:intro-v1",
+        "title": "地图阅读入门：地形练习",
+        "body": "选一小块等高线图，先圈陡坡和低谷，再对照卫星图核实判断。"
+      }
+    },
+    {
+      "site": "home-organization",
+      "group": "居住与出行",
+      "name": "家庭收纳",
+      "category": {
+        "slug": "first-steps",
+        "name": "空间整理"
+      },
+      "thread": {
+        "external_id": "launch:home-organization:intro-v1",
+        "title": "家庭收纳入门：空间整理",
+        "body": "先量柜子尺寸和常用物品高度，再把拿取频繁的东西放到顺手的一层。"
+      }
+    },
+    {
+      "site": "small-apartments",
+      "group": "居住与出行",
+      "name": "小户型",
+      "category": {
+        "slug": "first-steps",
+        "name": "布局"
+      },
+      "thread": {
+        "external_id": "launch:small-apartments:intro-v1",
+        "title": "小户型入门：布局",
+        "body": "用纸片按比例模拟家具摆放，先保留通道和开门空间，再考虑增加收纳。"
+      }
+    },
+    {
+      "site": "home-maintenance",
+      "group": "居住与出行",
+      "name": "家居维护",
+      "category": {
+        "slug": "first-steps",
+        "name": "巡检清单"
+      },
+      "thread": {
+        "external_id": "launch:home-maintenance:intro-v1",
+        "title": "家居维护入门：巡检清单",
+        "body": "每月检查一次可见的渗水、门窗松动和滤网积尘，记录位置并安排处理。"
+      }
+    },
+    {
+      "site": "energy-saving",
+      "group": "居住与出行",
+      "name": "家庭节能",
+      "category": {
+        "slug": "first-steps",
+        "name": "耗电记录"
+      },
+      "thread": {
+        "external_id": "launch:energy-saving:intro-v1",
+        "title": "家庭节能入门：耗电记录",
+        "body": "记录一周家电使用时段，选一项可调整的习惯，下周用同口径对比总耗电。"
+      }
+    },
+    {
+      "site": "waste-sorting",
+      "group": "居住与出行",
+      "name": "垃圾分类",
+      "category": {
+        "slug": "first-steps",
+        "name": "本地规则"
+      },
+      "thread": {
+        "external_id": "launch:waste-sorting:intro-v1",
+        "title": "垃圾分类入门：本地规则",
+        "body": "按本地官方分类指南核对五种常混淆物品，给收纳处贴上能直接照做的标签。"
+      }
+    },
+    {
+      "site": "public-transit",
+      "group": "居住与出行",
+      "name": "公共交通",
+      "category": {
+        "slug": "first-steps",
+        "name": "换乘体验"
+      },
+      "thread": {
+        "external_id": "launch:public-transit:intro-v1",
+        "title": "公共交通入门：换乘体验",
+        "body": "试走同一目的地的两种换乘路线，分开记录步行、候车和车内时间。"
+      }
+    },
+    {
+      "site": "accessible-travel",
+      "group": "居住与出行",
+      "name": "无障碍出行",
+      "category": {
+        "slug": "first-steps",
+        "name": "路线核对"
+      },
+      "thread": {
+        "external_id": "launch:accessible-travel:intro-v1",
+        "title": "无障碍出行入门：路线核对",
+        "body": "出行前分别核对入口电梯、换乘通道和目的地设施，记下信息更新时间。"
+      }
+    },
+    {
+      "site": "train-travel",
+      "group": "居住与出行",
+      "name": "铁路旅行",
+      "category": {
+        "slug": "first-steps",
+        "name": "行程整理"
+      },
+      "thread": {
+        "external_id": "launch:train-travel:intro-v1",
+        "title": "铁路旅行入门：行程整理",
+        "body": "记录常走线路的进站口、候车区和出站换乘点，下次出发前再核对变化。"
+      }
+    },
+    {
+      "site": "camping",
+      "group": "居住与出行",
+      "name": "露营",
+      "category": {
+        "slug": "first-steps",
+        "name": "行前准备"
+      },
+      "thread": {
+        "external_id": "launch:camping:intro-v1",
+        "title": "露营入门：行前准备",
+        "body": "先查营地开放和天气，确认饮水、垃圾回收与撤离路线，再按分工准备物品。"
+      }
+    },
+    {
+      "site": "pet-cats",
+      "group": "宠物与消费",
+      "name": "养猫",
+      "category": {
+        "slug": "first-steps",
+        "name": "生活记录"
+      },
+      "thread": {
+        "external_id": "launch:pet-cats:intro-v1",
+        "title": "养猫入门：生活记录",
+        "body": "记录猫的饮水、进食和猫砂使用变化，异常持续时带记录咨询兽医。"
+      }
+    },
+    {
+      "site": "pet-dogs",
+      "group": "宠物与消费",
+      "name": "养狗",
+      "category": {
+        "slug": "first-steps",
+        "name": "散步训练"
+      },
+      "thread": {
+        "external_id": "launch:pet-dogs:intro-v1",
+        "title": "养狗入门：散步训练",
+        "body": "选安静路段做几次短练习，记录狗在什么距离开始分心，下次从更远处开始。"
+      }
+    },
+    {
+      "site": "pet-fish",
+      "group": "宠物与消费",
+      "name": "观赏鱼",
+      "category": {
+        "slug": "first-steps",
+        "name": "鱼缸日志"
+      },
+      "thread": {
+        "external_id": "launch:pet-fish:intro-v1",
+        "title": "观赏鱼入门：鱼缸日志",
+        "body": "定期记下水温、换水量和鱼的行为，发现变化先回看记录，避免同时改多项条件。"
+      }
+    },
+    {
+      "site": "budgeting",
+      "group": "宠物与消费",
+      "name": "家庭记账",
+      "category": {
+        "slug": "first-steps",
+        "name": "分类复盘"
+      },
+      "thread": {
+        "external_id": "launch:budgeting:intro-v1",
+        "title": "家庭记账入门：分类复盘",
+        "body": "把一周支出分成固定与可调整两类，月底查看哪项经常被漏记，再改分类。"
+      }
+    },
+    {
+      "site": "secondhand",
+      "group": "宠物与消费",
+      "name": "二手交易",
+      "category": {
+        "slug": "first-steps",
+        "name": "验货清单"
+      },
+      "thread": {
+        "external_id": "launch:secondhand:intro-v1",
+        "title": "二手交易入门：验货清单",
+        "body": "见面前列型号、磨损位置和功能测试项目；现场逐项核对再决定交易。"
+      }
+    },
+    {
+      "site": "consumer-repair",
+      "group": "宠物与消费",
+      "name": "物品修补",
+      "category": {
+        "slug": "first-steps",
+        "name": "维修记录"
+      },
+      "thread": {
+        "external_id": "launch:consumer-repair:intro-v1",
+        "title": "物品修补入门：维修记录",
+        "body": "记录物品故障发生的条件和现象，再比较官方维修、换件和继续使用的成本。"
+      }
+    },
+    {
+      "site": "resume",
+      "group": "工作与学习方法",
+      "name": "简历",
+      "category": {
+        "slug": "first-steps",
+        "name": "项目描述"
+      },
+      "thread": {
+        "external_id": "launch:resume:intro-v1",
+        "title": "简历入门：项目描述",
+        "body": "把一条经历改写为做了什么、范围多大、如何证明结果三部分，不能核实的数字删掉。"
+      }
+    },
+    {
+      "site": "interviews",
+      "group": "工作与学习方法",
+      "name": "求职面试",
+      "category": {
+        "slug": "first-steps",
+        "name": "练习记录"
+      },
+      "thread": {
+        "external_id": "launch:interviews:intro-v1",
+        "title": "求职面试入门：练习记录",
+        "body": "用两分钟复述一次解决问题的经历，录音检查是否说清背景、行动和结果。"
+      }
+    },
+    {
+      "site": "freelance",
+      "group": "工作与学习方法",
+      "name": "自由职业",
+      "category": {
+        "slug": "first-steps",
+        "name": "交付记录"
+      },
+      "thread": {
+        "external_id": "launch:freelance:intro-v1",
+        "title": "自由职业入门：交付记录",
+        "body": "接项目前写清交付物、修改次数和验收方式，先确定哪些工作不包括在报价内。"
+      }
+    },
+    {
+      "site": "team-writing",
+      "group": "工作与学习方法",
+      "name": "团队写作",
+      "category": {
+        "slug": "first-steps",
+        "name": "协作文档"
+      },
+      "thread": {
+        "external_id": "launch:team-writing:intro-v1",
+        "title": "团队写作入门：协作文档",
+        "body": "会议后把已定决定、未决问题和负责人分开记录，并让参与者确认有无误解。"
+      }
+    },
+    {
+      "site": "personal-knowledge",
+      "group": "工作与学习方法",
+      "name": "个人知识管理",
+      "category": {
+        "slug": "first-steps",
+        "name": "笔记整理"
+      },
+      "thread": {
+        "external_id": "launch:personal-knowledge:intro-v1",
+        "title": "个人知识管理入门：笔记整理",
+        "body": "给每条摘录保留出处，并另写一句自己的理解，方便后来区分引用与判断。"
+      }
+    },
+    {
+      "site": "spreadsheets",
+      "group": "工作与学习方法",
+      "name": "电子表格",
+      "category": {
+        "slug": "first-steps",
+        "name": "数据整理"
+      },
+      "thread": {
+        "external_id": "launch:spreadsheets:intro-v1",
+        "title": "电子表格入门：数据整理",
+        "body": "为一份清单设定唯一编号，先找重复和空值，再用透视表统计各类数量。"
+      }
+    },
+    {
+      "site": "python-learning",
+      "group": "数字技能",
+      "name": "Python 学习",
+      "category": {
+        "slug": "first-steps",
+        "name": "小练习"
+      },
+      "thread": {
+        "external_id": "launch:python-learning:intro-v1",
+        "title": "Python 学习入门：小练习",
+        "body": "写一个统计文本词频的小程序，用空文件、重复词和标点三种输入检查结果。"
+      }
+    },
+    {
+      "site": "web-basics",
+      "group": "数字技能",
+      "name": "网页基础",
+      "category": {
+        "slug": "first-steps",
+        "name": "语义结构"
+      },
+      "thread": {
+        "external_id": "launch:web-basics:intro-v1",
+        "title": "网页基础入门：语义结构",
+        "body": "给一页短文补上标题、导航和正文区域，再只用键盘检查链接访问顺序。"
+      }
+    },
+    {
+      "site": "open-data",
+      "group": "数字技能",
+      "name": "开放数据",
+      "category": {
+        "slug": "first-steps",
+        "name": "质量检查"
+      },
+      "thread": {
+        "external_id": "launch:open-data:intro-v1",
+        "title": "开放数据入门：质量检查",
+        "body": "下载一份有许可证的数据集，先记录版本、字段含义和空值比例，再开始比较。"
+      }
+    },
+    {
+      "site": "linux-desktop",
+      "group": "数字技能",
+      "name": "Linux 桌面",
+      "category": {
+        "slug": "first-steps",
+        "name": "日常维护"
+      },
+      "thread": {
+        "external_id": "launch:linux-desktop:intro-v1",
+        "title": "Linux 桌面入门：日常维护",
+        "body": "记录系统版本和最近一次更新，先用只读命令收集故障现象，再决定是否改配置。"
+      }
+    },
+    {
+      "site": "backup-habits",
+      "group": "数字技能",
+      "name": "个人备份",
+      "category": {
+        "slug": "first-steps",
+        "name": "恢复演练"
+      },
+      "thread": {
+        "external_id": "launch:backup-habits:intro-v1",
+        "title": "个人备份入门：恢复演练",
+        "body": "选一个非敏感测试文件，从备份恢复到新位置，比较内容并记录所用时间。"
+      }
+    },
+    {
+      "site": "privacy-basics",
+      "group": "数字技能",
+      "name": "数字隐私",
+      "category": {
+        "slug": "first-steps",
+        "name": "设置检查"
+      },
+      "thread": {
+        "external_id": "launch:privacy-basics:intro-v1",
+        "title": "数字隐私入门：设置检查",
+        "body": "查看手机里哪些应用可以持续访问位置，只给确有需要的功能保留权限。"
+      }
+    },
+    {
+      "site": "password-hygiene",
+      "group": "数字技能",
+      "name": "账号安全",
+      "category": {
+        "slug": "first-steps",
+        "name": "日常检查"
+      },
+      "thread": {
+        "external_id": "launch:password-hygiene:intro-v1",
+        "title": "账号安全入门：日常检查",
+        "body": "列出最重要的账号，先确认每个账号使用独立密码，并核对恢复方式是否仍可用。"
+      }
+    },
+    {
+      "site": "email-workflow",
+      "group": "数字技能",
+      "name": "邮件整理",
+      "category": {
+        "slug": "first-steps",
+        "name": "过滤规则"
+      },
+      "thread": {
+        "external_id": "launch:email-workflow:intro-v1",
+        "title": "邮件整理入门：过滤规则",
+        "body": "从一种重复邮件开始建标签，先检查规则匹配范围，再决定是否自动归档。"
+      }
+    },
+    {
+      "site": "accessibility",
+      "group": "数字技能",
+      "name": "数字无障碍",
+      "category": {
+        "slug": "first-steps",
+        "name": "键盘检查"
+      },
+      "thread": {
+        "external_id": "launch:accessibility:intro-v1",
+        "title": "数字无障碍入门：键盘检查",
+        "body": "不用鼠标走完一个表单，记录看不见焦点或无法返回上一步的位置。"
+      }
+    }
+  ]
+}
