@@ -38,6 +38,9 @@ if ($inspect !== null) {
     exit;
 }
 
+foreach (['zhongkao', 'coffee'] as $site) {
+    checkBoard(isset($catalog[$site], BOARD_GROUPS[$site]), "Missing launch site $site");
+}
 foreach (BOARD_GROUPS as $site => $groups) {
     checkBoard((bool)$groups, "Empty group map $site");
     $seen = $labels = [];

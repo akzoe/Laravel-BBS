@@ -51,8 +51,8 @@ def stage_vendor(source, target):
                 shutil.copytree(path, dest)
 
 
-def verify(case, expected_error=None):
-    result = subprocess.run(["docker/verify"], cwd=copy, stdout=subprocess.PIPE,
+def verify(case, expected_error=None, *, args=()):
+    result = subprocess.run(["docker/verify", *args], cwd=copy, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True)
     if expected_error is None:
         passed = result.returncode == 0
@@ -103,6 +103,15 @@ with tempfile.TemporaryDirectory(dir=root / "tmp") as scratch:
     unregistered.write_text("<?php\n")
     verify("未登记的属性检查", f"unmapped=[{unregistered.name!r}]")
     unregistered.unlink()
+    # Run the selector directly: the broader launch-content check would mask this regression.
+    posts = copy / "Docs/100-site-posts.jsonl"
+    with (root / "Docs/100-site-posts.jsonl").open() as source, posts.open("w") as subset:
+        for line in source:
+            if json.loads(line)["site"] != "zhongkao":
+                subset.write(line)
+    verify("缺少中考首发站", "Missing launch site zhongkao", args=("properties", "boards"))
+    shutil.copy2(root / "Docs/100-site-posts.jsonl", posts)
+    verify("恢复首发站", args=("properties", "boards"))
     groups = copy / "zhongkao/includes/board-groups.php"
     valid_groups = groups.read_text()
     entry = re.search(r'''(['"])coffee-t09\1''', valid_groups.partition("const BOARD_QUESTIONS")[0])
