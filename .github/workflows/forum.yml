@@ -46,6 +46,7 @@ jobs:
           node-version: '24'
       - name: Verify static rules and scan forum code
         run: |
+          test -s .taskless/rules/sg/no-forum-var-dump/no-forum-var-dump.yml
           ./.taskless/bin/cli.mjs verify .taskless/rules/sg
           ./.taskless/bin/cli.mjs check --local
       - uses: actions/setup-python@v7

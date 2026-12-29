@@ -10,6 +10,8 @@ import subprocess
 import sys
 from typing import Optional
 
+from properties import validate_cases
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -28,6 +30,7 @@ class Result:
 
 
 def offline_jobs():
+    validate_cases()
     jobs = [
         Job(("sh", "-c", "sh docker/verify syntax >/dev/null")),
         Job(("php", "docker/lint.php")),

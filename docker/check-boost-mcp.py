@@ -8,6 +8,9 @@ import subprocess
 import sys
 import tempfile
 
+if not __debug__:
+    raise SystemExit("Boost checks require Python assertions; disable -O and PYTHONOPTIMIZE")
+
 if sys.argv[1:] not in ([], ["--require-dev"]):
     raise SystemExit("Usage: python3 docker/check-boost-mcp.py [--require-dev]")
 

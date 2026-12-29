@@ -2,6 +2,7 @@
 from pathlib import Path
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -91,6 +92,32 @@ with tempfile.TemporaryDirectory(dir=root / "tmp") as scratch:
     spec.write_text(original + "\n# description only\n")
     verify("无 Markdown、Cursor 规则和技能，接口只改注释")
     spec.write_text(original)
+    boards = copy / "docker/check-properties-boards.php"
+    moved = boards.with_suffix(".disabled")
+    boards.rename(moved)
+    verify("缺少已登记的属性检查", "missing=['check-properties-boards.php']")
+    moved.rename(boards)
+    unregistered = boards.with_name("check-properties-new.php")
+    while unregistered.exists():
+        unregistered = unregistered.with_suffix(".new.php")
+    unregistered.write_text("<?php\n")
+    verify("未登记的属性检查", f"unmapped=[{unregistered.name!r}]")
+    unregistered.unlink()
+    groups = copy / "zhongkao/includes/board-groups.php"
+    valid_groups = groups.read_text()
+    entry = re.search(r'''(['"])coffee-t09\1''', valid_groups.partition("const BOARD_QUESTIONS")[0])
+    if not entry:
+        raise SystemExit("Missing coffee-t09 in BOARD_GROUPS mutation fixture")
+    extension = "coffee-club-t01"
+    while extension in valid_groups:
+        extension = "new-" + extension
+    for slug, expected in [("coffee-t00", "Unknown board coffee/coffee-t00"), (extension, None)]:
+        extra = f"'{slug}', "
+        if expected is None and "fresh" not in valid_groups:
+            extra += "'fresh', "
+        groups.write_text(valid_groups[:entry.start()] + extra + valid_groups[entry.start():])
+        verify(f"新增栏目 {slug}", expected)
+    groups.write_text(valid_groups)
     boost_config = copy / "laravel/config/boost.php"
     valid_config = boost_config.read_text()
     boost_config.write_text(valid_config + "\nfunction broken(\n")
