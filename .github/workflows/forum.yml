@@ -12,6 +12,9 @@ jobs:
   forum:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      # The Markdown subclass regression test exceeds Xdebug's 256-frame limit.
+      XDEBUG_MODE: 'off'
     steps:
       - uses: actions/checkout@v4
         with:
