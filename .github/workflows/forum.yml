@@ -16,19 +16,19 @@ jobs:
       # The Markdown subclass regression test exceeds Xdebug's 256-frame limit.
       XDEBUG_MODE: 'off'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Install Laravel dependencies
         run: composer --working-dir=laravel install --no-dev --no-interaction --no-plugins --no-scripts --prefer-dist
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
       - name: Verify static rules and scan forum code
         run: |
           ./.taskless/bin/cli.mjs verify .taskless/rules/sg
           ./.taskless/bin/cli.mjs check --local
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Install OpenAPI parser
