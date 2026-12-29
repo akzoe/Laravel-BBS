@@ -79,6 +79,10 @@ fleet_http() {
 cleanup() {
     status=$?
     trap - EXIT INT TERM
+    # On a failed build or interrupt, finish the pull before removing its inputs.
+    if [ -n "$pull_pid" ]; then
+        wait "$pull_pid" || :
+    fi
     if [ -n "$project" ]; then
         isolated_compose down --volumes --rmi local --timeout 10 || status=1
     fi
@@ -89,6 +93,7 @@ cleanup() {
 mkdir -p tmp
 work=$(mktemp -d tmp/forum-api.XXXXXXXX)
 project=''
+pull_pid=''
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
@@ -163,8 +168,14 @@ while [ "$round" -lt "$rounds" ]; do
     printf 'Suite %s/%s (%s)\n' "$round" "$rounds" "$project"
     printf 'services: {}\n' > "$work/inputs.yaml"
     isolated_compose --profile fleet config --format json | python3 -I -B docker/test-inputs.py "$project" "$work"
-    isolated_compose pull --policy missing db
+    # The PHP build and the MySQL image pull have no shared output.
+    isolated_compose pull --policy missing db &
+    pull_pid=$!
     isolated_compose build web
+    pull_status=0
+    wait "$pull_pid" || pull_status=$?
+    pull_pid=''
+    [ "$pull_status" -eq 0 ] || exit "$pull_status"
     isolated_compose run --rm -T --no-deps inputs < "$work/inputs.tar"
     if [ "$mysql_platform" = linux/amd64 ] && [ "$context" != default ] && [ "$(uname -m)" = arm64 ]; then
         start_databases
