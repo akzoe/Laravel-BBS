@@ -3,7 +3,10 @@ set -eu
 cd "$(dirname "$0")/.."
 mode=api
 rounds=2
-if [ "$#" -eq 2 ] && [ "$1" = --fleet ] && { [ "$2" = 10 ] || [ "$2" = 100 ]; }; then
+only_round=''
+if [ "$#" -eq 2 ] && [ "$1" = --api-round ] && { [ "$2" = 1 ] || [ "$2" = 2 ]; }; then
+    only_round=$2
+elif [ "$#" -eq 2 ] && [ "$1" = --fleet ] && { [ "$2" = 10 ] || [ "$2" = 100 ]; }; then
     mode=fleet
     rounds=1
     size=$2
@@ -12,7 +15,7 @@ elif [ "$#" -eq 1 ] && [ "$1" = --candidate ]; then
     rounds=1
     export FORUM_LIVE_METHODS='' FORUM_PUBLIC_ORIGIN=http://127.0.0.1:18280
 elif [ "$#" -ne 0 ]; then
-    printf 'Usage: docker/test-admin-isolated [--fleet 10|100 | --candidate]\n' >&2
+    printf 'Usage: docker/test-admin-isolated [--api-round 1|2 | --fleet 10|100 | --candidate]\n' >&2
     exit 2
 fi
 case "$(uname -s)" in
@@ -153,6 +156,9 @@ EOF
 round=0
 while [ "$round" -lt "$rounds" ]; do
     round=$((round+1))
+    if [ -n "$only_round" ] && [ "$round" != "$only_round" ]; then
+        continue
+    fi
     project="forum-$mode-$(python3 -I -B -c 'import secrets; print(secrets.token_hex(8))')"
     printf 'Suite %s/%s (%s)\n' "$round" "$rounds" "$project"
     printf 'services: {}\n' > "$work/inputs.yaml"
