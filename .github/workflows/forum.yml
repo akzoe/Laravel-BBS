@@ -9,10 +9,30 @@ permissions:
   contents: read
 
 jobs:
+  boost:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      XDEBUG_MODE: 'off'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Check Laravel development dependencies and Boost stdio
+        run: |
+          composer --working-dir=laravel validate --strict
+          composer --working-dir=laravel install --no-interaction --no-plugins --no-scripts --prefer-dist
+          composer --working-dir=laravel check-platform-reqs
+          python3 docker/check-boost-mcp.py --require-dev
+
   forum:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
+      TASKLESS_TELEMETRY_DISABLED: '1'
       # The Markdown subclass regression test exceeds Xdebug's 256-frame limit.
       XDEBUG_MODE: 'off'
     steps:

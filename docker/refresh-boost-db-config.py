@@ -14,25 +14,32 @@ import sys
 import tempfile
 
 
-def run(command, *, input_text=None, check=True):
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def docker(*args):
+    context = {"darwin": "desktop-linux", "linux": "default"}.get(sys.platform)
+    if not context:
+        raise SystemExit("expected a local Linux or macOS Docker host")
     result = subprocess.run(
-        command,
-        input=input_text,
+        ["docker", "--context", context, *args],
+        env={k: v for k, v in os.environ.items() if k not in {"DOCKER_HOST", "DOCKER_CONTEXT"}},
         capture_output=True,
         text=True,
     )
-    if check and result.returncode:
-        detail = (result.stderr or result.stdout).strip()
-        raise SystemExit(f"{' '.join(command[:3])} failed: {detail}")
+    if result.returncode:
+        detail = result.stderr.strip()
+        raise SystemExit(f"docker {args[0]} failed: {detail}")
     return result
 
 
 def container_id(project, service):
-    result = run([
-        "docker", "ps", "-q",
+    result = docker(
+        "ps", "-q",
         "--filter", f"label=com.docker.compose.project={project}",
+        "--filter", f"label=com.docker.compose.project.working_dir={ROOT}",
         "--filter", f"label=com.docker.compose.service={service}",
-    ])
+    )
     ids = [line for line in result.stdout.splitlines() if line]
     if len(ids) != 1:
         raise SystemExit(f"expected one running {project}/{service} container, found {len(ids)}")
@@ -40,7 +47,7 @@ def container_id(project, service):
 
 
 def inspect(container):
-    return json.loads(run(["docker", "inspect", container]).stdout)[0]
+    return json.loads(docker("inspect", container).stdout)[0]
 
 
 def env_value(inspection, name, fallback):
@@ -140,9 +147,9 @@ def write_config(path, config):
 
 
 def main():
-    default_output = Path.home() / ".config" / "forum-boost" / "database.php"
+    default_output = Path.home() / ".config" / "laravel-bbs" / "boost" / "database.php"
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--project", default="forum-php8-test")
+    parser.add_argument("--project", default="laravel-bbs-local")
     parser.add_argument("--web-service", default="web")
     parser.add_argument("--db-service", default="db")
     parser.add_argument("--host")
@@ -153,7 +160,7 @@ def main():
     parser.add_argument("--output", type=Path, default=default_output)
     args = parser.parse_args()
     args.output = args.output.expanduser()
-    if args.output.is_symlink() or args.output.resolve().is_relative_to(Path(__file__).resolve().parents[1]):
+    if args.output.is_symlink() or args.output.resolve().is_relative_to(ROOT):
         parser.error("use a non-symlink output outside the repository")
 
     web = inspect(container_id(args.project, args.web_service))
@@ -161,7 +168,7 @@ def main():
     if args.password_file:
         password = args.password_file.read_text(encoding="utf-8").strip()
     else:
-        secret = run(["docker", "exec", web["Id"], "cat", "/keys/db-pass"])
+        secret = docker("exec", web["Id"], "cat", "/keys/db-pass")
         password = secret.stdout.strip()
     if not password:
         raise SystemExit("database password is empty")

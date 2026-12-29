@@ -4,6 +4,7 @@
 
 | 任务 | 看哪里 |
 |---|---|
+| 新检出、启动本地论坛、接入 MCP | [开发环境](../README.md)、[Laravel Boost](build/laravel-boost.md) |
 | 改代码、修缺陷、补测试 | [修补](build/repair.md) |
 | 选检查级别、看结果、复用旧证据 | [检查](build/checks.md) |
 | 冻结候选、部署、回滚 | [发布](build/release.md) |

@@ -1,4 +1,4 @@
-name: forum-php8-candidate
+name: laravel-bbs-candidate
 
 services:
   web:
@@ -6,10 +6,10 @@ services:
       start_period: 3s
       start_interval: 250ms
     ports: !override
-      - '127.0.0.1:18280:80'
+      - '127.0.0.1:18480:80'
     environment:
-      FORUM_PUBLIC_ORIGIN: ${FORUM_PUBLIC_ORIGIN:-http://127.0.0.1:18280}
-      SITE_URL: ${FORUM_PUBLIC_ORIGIN:-http://127.0.0.1:18280}/zhongkao
+      FORUM_PUBLIC_ORIGIN: ${FORUM_PUBLIC_ORIGIN:-http://127.0.0.1:18480}
+      SITE_URL: ${FORUM_PUBLIC_ORIGIN:-http://127.0.0.1:18480}/zhongkao
       SITE_NAME: 中考论坛
       SITE_TITLE: 中考论坛
       SITE_DESCRIPTION: 按版块浏览公开帖子，跟进最新回复。登录后可按标题搜索、发帖和参与讨论。
@@ -27,7 +27,7 @@ services:
   platform:
     healthcheck: *startup
     ports: !override
-      - '127.0.0.1:18281:80'
+      - '127.0.0.1:18481:80'
     volumes: !override
       - ./docker/platform:/var/www/html:ro
       - platform-auth:/platform-auth

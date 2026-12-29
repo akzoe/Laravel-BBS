@@ -10,7 +10,7 @@ if [ "$#" -eq 2 ] && [ "$1" = --fleet ] && { [ "$2" = 10 ] || [ "$2" = 100 ]; };
 elif [ "$#" -eq 1 ] && [ "$1" = --candidate ]; then
     mode=candidate
     rounds=1
-    export FORUM_LIVE_METHODS='' FORUM_PUBLIC_ORIGIN=http://127.0.0.1:18280
+    export FORUM_LIVE_METHODS='' FORUM_PUBLIC_ORIGIN=http://127.0.0.1:18480
 elif [ "$#" -ne 0 ]; then
     printf 'Usage: docker/test-admin-isolated [--fleet 10|100 | --candidate]\n' >&2
     exit 2
@@ -33,7 +33,7 @@ case "${FORUM_TEST_MYSQL:-5.7.44}" in
     8.4) mysql_image=mysql:8.4; mysql_platform=linux/arm64 ;;
     *) exit 2 ;;
 esac
-unset DOCKER_HOST DOCKER_CONTEXT COMPOSE_PROJECT_NAME ADMIN_API_TEST_ORDER_ID ADMIN_API_TEST_SUCCESS_ORDER_ID ADMIN_API_TEST_RECOVER_ORDER_ID
+unset DOCKER_HOST DOCKER_CONTEXT COMPOSE_PROJECT_NAME COMPOSE_ENV_FILES ADMIN_API_TEST_ORDER_ID ADMIN_API_TEST_SUCCESS_ORDER_ID ADMIN_API_TEST_RECOVER_ORDER_ID
 
 isolated_compose() {
     if [ "$mode" = candidate ]; then

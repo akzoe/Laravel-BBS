@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 function release_origin_valid(string $origin, string $methods): bool
 {
-    if ($methods === '' && $origin === 'http://127.0.0.1:18280') {
+    if ($methods === '' && $origin === 'http://127.0.0.1:18480') {
         return true;
     }
     return preg_match('~\Ahttps://[a-zA-Z0-9.-]+(?::[1-9][0-9]{0,4})?\z~', $origin) === 1

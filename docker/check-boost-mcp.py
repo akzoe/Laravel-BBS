@@ -5,7 +5,11 @@ import os
 from pathlib import Path
 import sqlite3
 import subprocess
+import sys
 import tempfile
+
+if sys.argv[1:] not in ([], ["--require-dev"]):
+    raise SystemExit("Usage: python3 docker/check-boost-mcp.py [--require-dev]")
 
 root = Path(__file__).resolve().parents[1]
 laravel = root / "laravel"
@@ -19,12 +23,19 @@ probe = subprocess.run(
     capture_output=True,
 )
 if probe.returncode == 1:
-    print("SKIP local Boost MCP: development dependencies are not installed")
+    if "--require-dev" in sys.argv or os.environ.get("FORUM_BOOST_CHECK_LIVE") == "1":
+        raise SystemExit("Laravel Boost development dependencies are required for this check")
+    if json.loads((laravel / "vendor/composer/installed.json").read_bytes())["dev"]:
+        raise SystemExit("Laravel Boost is missing from the development installation")
+    blocked = subprocess.run(["php", str(laravel / "artisan"), "boost:mcp"],
+                             stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10)
+    assert blocked.returncode == 1 and "Laravel Boost requires development dependencies" in blocked.stderr
+    print("PASS --no-dev: Boost entry point disabled (full MCP test requires --require-dev)")
     raise SystemExit(0)
 probe.check_returncode()
 
 
-def mcp(config_path, calls):
+def mcp(config_path, calls, *, home=None):
     requests = [
         {"jsonrpc": "2.0", "id": 1, "method": "initialize",
          "params": {"protocolVersion": "2025-03-26", "capabilities": {},
@@ -33,7 +44,11 @@ def mcp(config_path, calls):
         *calls,
     ]
     env = os.environ.copy()
-    env["FORUM_BOOST_DB_CONFIG"] = str(config_path)
+    if home is not None:
+        env["HOME"] = str(home)
+        env.pop("FORUM_BOOST_DB_CONFIG", None)
+    else:
+        env["FORUM_BOOST_DB_CONFIG"] = str(config_path)
     env.pop("DB_CONNECTION", None)
     env.pop("DB_HOST", None)
     result = subprocess.run(
@@ -132,6 +147,14 @@ with tempfile.TemporaryDirectory(prefix="forum-boost-") as scratch:
         + ", 'prefix' => ''];\n",
         encoding="utf-8",
     )
+    default_config = scratch / '.config/laravel-bbs/boost/database.php'
+    default_config.parent.mkdir(parents=True)
+    default_config.write_text(config.read_text())
+    default = mcp(None, [
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+         "params": {"name": "database-query", "arguments": {"query": "SELECT label FROM boost_probe"}}},
+    ], home=scratch)
+    assert tool_result(default[2]) == [{"label": "kept"}]
     configured = mcp(config, [
         {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}},
         {"jsonrpc": "2.0", "id": 3, "method": "tools/call",
@@ -162,7 +185,7 @@ with tempfile.TemporaryDirectory(prefix="forum-boost-") as scratch:
 if os.environ.get("FORUM_BOOST_CHECK_LIVE") == "1":
     live_config = Path(os.environ.get(
         "FORUM_BOOST_DB_CONFIG",
-        Path.home() / ".config" / "forum-boost" / "database.php",
+        Path.home() / ".config" / "laravel-bbs" / "boost" / "database.php",
     ))
     if not live_config.is_file():
         raise SystemExit(f"live Boost database config is missing: {live_config}")

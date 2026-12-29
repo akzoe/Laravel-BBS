@@ -8,6 +8,9 @@
 **/cert/
 
 # runtime output
+__pycache__/
+*.py[cod]
+/laravel/storage/
 **/logs/
 tmp/
 **/.DS_Store

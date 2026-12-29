@@ -1,4 +1,4 @@
-name: forum-php8-test
+name: laravel-bbs-local
 
 services:
   bootstrap:
@@ -131,11 +131,11 @@ services:
         condition: service_healthy
     networks: [frontend, default]
     ports:
-      - '127.0.0.1:18180:80'
+      - '127.0.0.1:18380:80'
     environment:
-      FORUM_PUBLIC_ORIGIN: http://127.0.0.1:18180
+      FORUM_PUBLIC_ORIGIN: http://127.0.0.1:18380
       FORUM_CACHE_DIR: /var/cache/forum
-      SITE_URL: http://127.0.0.1:18180/zhongkao
+      SITE_URL: http://127.0.0.1:18380/zhongkao
       PHOTOGRAPHY_SITE_NAME: 本地摄影论坛
       SITE_NAME: 本地测试论坛
       SITE_TITLE: 本地测试论坛

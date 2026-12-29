@@ -18,16 +18,18 @@ def worktree_vendor():
         if (local / name).read_bytes() != (primary / name).read_bytes():
             raise SystemExit(f"Different {name} in main worktree. Install dependencies in this checkout.")
 
-    def packages(manifest):
+    def packages(entries):
         return sorted((p["name"], p["version"], p.get("source", {}).get("reference"),
-                       p.get("dist", {}).get("reference")) for p in manifest["packages"])
+                       p.get("dist", {}).get("reference")) for p in entries)
 
     manifest = primary / "vendor/composer/installed.json"
     if not manifest.is_file():
         raise SystemExit("Missing main worktree dependencies. Run composer install --no-dev in laravel/.")
     installed = json.loads(manifest.read_bytes())
-    if installed["dev"] or packages(installed) != packages(json.loads((local / "composer.lock").read_bytes())):
-        raise SystemExit("Main worktree dependencies do not match composer.lock. Install with --no-dev.")
+    lock = json.loads((local / "composer.lock").read_bytes())
+    expected = lock["packages"] + (lock["packages-dev"] if installed["dev"] else [])
+    if packages(installed["packages"]) != packages(expected):
+        raise SystemExit("Main worktree dependencies do not match composer.lock. Reinstall dependencies.")
     return primary / "vendor"
 
 
@@ -83,6 +85,11 @@ with tempfile.TemporaryDirectory(dir=root / "tmp") as scratch:
     if worktree:
         raise SystemExit(subprocess.call(["sh", "docker/verify", "offline"], cwd=copy))
     verify("无 Markdown、Cursor 规则和技能")
+    boost_config = copy / "laravel/config/boost.php"
+    valid_config = boost_config.read_text()
+    boost_config.write_text(valid_config + "\nfunction broken(\n")
+    verify("Boost 配置语法错误", "laravel/config/boost.php")
+    boost_config.write_text(valid_config)
     theme = copy / "zhongkao/assets/css/forum-theme.css"
     css = theme.read_text()
     theme.write_text(css.replace("--forum-ink:", "--forum-wrong:"))
