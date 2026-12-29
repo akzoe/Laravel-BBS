@@ -9,6 +9,18 @@ permissions:
   contents: read
 
 jobs:
+  forum:
+    # Keep one stable check for branch rules, even when a dependency fails or skips.
+    if: always()
+    needs: [offline, isolated]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require all forum checks
+        run: |
+          test "${{ needs.offline.result }}" = success
+          test "${{ needs.isolated.result }}" = success
+
   offline:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -62,15 +74,3 @@ jobs:
       - name: Exercise 100 sites
         if: github.event_name == 'workflow_dispatch' && matrix.suite == 'fleet-10'
         run: docker/verify isolated fleet-100
-
-  # Keep one stable check for branch rules, even when a dependency fails or skips.
-  forum:
-    if: always()
-    needs: [offline, isolated]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 2
-    steps:
-      - name: Require all forum checks
-        run: |
-          test "${{ needs.offline.result }}" = success
-          test "${{ needs.isolated.result }}" = success
