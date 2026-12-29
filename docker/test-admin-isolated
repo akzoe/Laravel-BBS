@@ -112,10 +112,10 @@ services:
     command: [mysqld, --event-scheduler=ON, --innodb-use-native-aio=0]
     volumes: [/var/lib/mysql]
     environment: {MYSQL_INITDB_SKIP_TZINFO: '1'}
-    # Keep the authenticated SQL probe and steady-state cadence. Check sooner
-    # while disposable databases initialize or restart during fleet recovery.
+    # Fresh databases on hosted runners often need more than six seconds.
+    # The first successful SQL probe restores the usual three-second interval.
     healthcheck:
-      start_period: 6s
+      start_period: 12s
       start_interval: 250ms
   photography-db: *database
   site-pool: *database
