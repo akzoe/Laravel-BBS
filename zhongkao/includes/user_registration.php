@@ -42,7 +42,7 @@ function registerUser($data) {
         $availability = $pdo->prepare("SELECT
                 EXISTS(SELECT 1 FROM users WHERE username = ?) AS username_exists,
                 EXISTS(SELECT 1 FROM invite_codes
-                    WHERE code = ? AND status = 'active' AND used_by IS NULL AND used_at IS NULL) AS invite_usable");
+                    WHERE code = ? AND status = 'active' AND used_by IS NULL AND recipient_user_id IS NULL AND used_at IS NULL) AS invite_usable");
         $availability->execute([$username, $invite_code]);
         $availability_state = $availability->fetch(PDO::FETCH_NUM);
         if (!is_array($availability_state) || count($availability_state) !== 2) {
@@ -59,20 +59,20 @@ function registerUser($data) {
         $passwordHash = forumPasswordHash($password);
         $pdo->beginTransaction();
         try {
-            $claim = $pdo->prepare("UPDATE invite_codes
-                SET status = 'used', used_by = ?, used_at = NOW()
-                WHERE code = ? AND status = 'active' AND used_by IS NULL AND used_at IS NULL");
-            $claim->execute([$username, $invite_code]);
-            if ($claim->rowCount() !== 1) {
-                return ['success' => false, 'error' => '邀请码无效或已被使用。请核对站点和邀请码，已注册请直接登录。'];
-            }
-
             if ($pdo->exec("UPDATE forum_sequences
                 SET value = LAST_INSERT_ID(GREATEST(value, (SELECT COALESCE(MAX(user_id), 0) FROM users)) + 1)
                 WHERE name = 'user_id'") !== 1) {
                 throw new RuntimeException('用户编号未初始化');
             }
             $new_user_id = (int) $pdo->query('SELECT LAST_INSERT_ID()')->fetchColumn();
+            $claim = $pdo->prepare("UPDATE invite_codes
+                SET status = 'used', used_by = ?, recipient_user_id = ?, used_at = NOW()
+                WHERE code = ? AND status = 'active' AND used_by IS NULL AND recipient_user_id IS NULL AND used_at IS NULL");
+            $claim->execute([$username, $new_user_id, $invite_code]);
+            if ($claim->rowCount() !== 1) {
+                return ['success' => false, 'error' => '邀请码无效或已被使用。请核对站点和邀请码，已注册请直接登录。'];
+            }
+
             $insert_user = $pdo->prepare("INSERT INTO users (user_id, username, password, credit_score) VALUES (?, ?, ?, 100)");
             $insert_user->execute([$new_user_id, $username, $passwordHash]);
             $user_id = $pdo->lastInsertId();

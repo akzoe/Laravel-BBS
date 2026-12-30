@@ -18,7 +18,7 @@
                 <form id="fastpostform" class="plc" method="post" action="<?= safeOutput($threadUrl) ?>">
                     <?= getCSRFTokenField() ?>
                     <label for="fastposteditor">回复内容</label>
-                    <textarea id="fastposteditor" name="content" rows="5" placeholder="针对本帖分享你的想法或提问。" required></textarea>
+                    <textarea id="fastposteditor" name="content" rows="5" placeholder="针对本帖分享你的想法或提问。" required><?= safeOutput($replyDraft ?? '') ?></textarea>
                     <button type="submit" name="reply" class="forum-button primary">发表回复</button>
                 </form>
             </div>
@@ -30,4 +30,8 @@
             </p>
         <?php endif; ?>
     </section>
+<?php endif; ?>
+<?php if ($is_logged_in && ($thread['status'] !== 'normal' || $thread['is_locked']) && ($replyDraft ?? '') !== ''): ?>
+    <label for="failed-reply">回复未发送，请复制并保存草稿。</label>
+    <textarea id="failed-reply" rows="5" readonly><?= safeOutput($replyDraft) ?></textarea>
 <?php endif; ?>

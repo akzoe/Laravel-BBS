@@ -123,6 +123,7 @@ foreach (['0.29', '2.01', '2.30', '19.99'] as $price) {
 }
 foreach (['NOTPAY' => 'pending', 'USERPAYING' => 'pending', 'CLOSED' => 'cancelled'] as $state => $expected) {
     $response = ['trade_state' => $state] + $transaction;
+    unset($response['success_time']);
     proof_check(live_payment_query_result($order, $response)['status'] === $expected, '微信查单状态错误 ' . $state);
 }
 proof_check(live_payment_query_result(['now_utc' => '2026-12-17 00:04:59'] + $order, $response)['status'] === 'pending', '截止前错误取消');
@@ -131,13 +132,19 @@ foreach (['out_trade_no' => 'other', 'mchid' => 'other', 'amount' => ['total' =>
 }
 
 $ali_order = ['payment_type' => 'alipay_pc'] + $order;
-$ali_response = ['code' => '10000', 'out_trade_no' => 'test-order', 'trade_no' => 'ali-receipt', 'trade_status' => 'TRADE_SUCCESS', 'total_amount' => '2.01'];
+$ali_response = ['send_pay_date' => '2026-01-02 07:59:59', 'code' => '10000', 'out_trade_no' => 'test-order', 'trade_no' => 'ali-receipt', 'trade_status' => 'TRADE_SUCCESS', 'total_amount' => '2.01'];
 $raw = json_encode($ali_response, JSON_THROW_ON_ERROR);
 $envelope = '{"alipay_trade_query_response":' . $raw . ',"sign":"' . proof_test_signature($raw, $ali) . '"}';
 $verified = live_payment_alipay_response($envelope);
 proof_check(live_payment_query_result($ali_order, $verified)['proof']['cents'] === 201, '支付宝查单凭据无效');
 proof_reject(fn () => live_payment_alipay_response(str_replace('2.01', '2.00', $envelope)), '支付宝查单签名错误未拒绝');
+proof_check(live_payment_query_result($ali_order, $verified)['proof']['paid_at'] === '2026-01-01 23:59:59', '跨日查单付款时间');
+foreach ([null, '', '2026-02-30 00:00:00'] as $invalid) {
+    proof_reject(fn () => live_payment_query_result($ali_order, ['send_pay_date' => $invalid] + $verified), '支付宝查单时间异常');
+    proof_reject(fn () => live_payment_query_result($order, ['success_time' => $invalid] + $transaction), '微信查单时间异常');
+}
 $ali_closed = ['trade_status' => 'TRADE_CLOSED'] + $verified;
+unset($ali_closed['send_pay_date']);
 proof_check(live_payment_query_result($ali_order, $ali_closed)['status'] === 'pending', '关闭但未确认收款金额时错误取消');
 $ali_closed['receipt_amount'] = '0.00';
 proof_check(live_payment_query_result($ali_order, $ali_closed)['status'] === 'cancelled', '支付宝关闭未生效');

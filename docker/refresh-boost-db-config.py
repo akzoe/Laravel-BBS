@@ -17,7 +17,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def docker(*args):
+def docker(*args, binary=False):
     context = {"darwin": "desktop-linux", "linux": "default"}.get(sys.platform)
     if not context:
         raise SystemExit("expected a local Linux or macOS Docker host")
@@ -25,11 +25,13 @@ def docker(*args):
         ["docker", "--context", context, *args],
         env={k: v for k, v in os.environ.items() if k not in {"DOCKER_HOST", "DOCKER_CONTEXT"}},
         capture_output=True,
-        text=True,
+        text=not binary,
     )
     if result.returncode:
-        detail = result.stderr.strip()
-        raise SystemExit(f"docker {args[0]} failed: {detail}")
+        detail = result.stderr
+        if binary:
+            detail = detail.decode("utf-8", errors="replace")
+        raise SystemExit(f"docker {args[0]} failed: {detail.strip()}")
     return result
 
 
@@ -146,6 +148,14 @@ def write_config(path, config):
     os.chmod(path, 0o600)
 
 
+def read_password(path, web_id):
+    raw = path.read_bytes() if path else docker("exec", web_id, "cat", "/keys/db-pass", binary=True).stdout
+    password = raw.rstrip(b"\r\n").decode("utf-8")
+    if not password:
+        raise SystemExit("database password is empty")
+    return password
+
+
 def main():
     default_output = Path.home() / ".config" / "laravel-bbs" / "boost" / "database.php"
     parser = argparse.ArgumentParser(description=__doc__)
@@ -165,13 +175,7 @@ def main():
 
     web = inspect(container_id(args.project, args.web_service))
     database = inspect(container_id(args.project, args.db_service))
-    if args.password_file:
-        password = args.password_file.read_text(encoding="utf-8").strip()
-    else:
-        secret = docker("exec", web["Id"], "cat", "/keys/db-pass")
-        password = secret.stdout.strip()
-    if not password:
-        raise SystemExit("database password is empty")
+    password = read_password(args.password_file, web["Id"])
 
     config = {
         "host": args.host or shared_address(web, database),

@@ -50,6 +50,7 @@ Taskless 使用 Node.js 24 和 npm、仓库内 `.taskless/taskless.json`、`.tas
 - 候选环境和隔离测试中，Web 和后台容器启动时每 250 毫秒检查一次，首次通过或满 3 秒后恢复平时的间隔。健康检查命令、超时和重试次数保持不变。已在 Docker Engine 29.1.3 和 Compose 2.40.3 上验证。
 - Linux 用本机 `default`，macOS 默认 `desktop-linux`；隔离脚本也支持 `FORUM_TEST_CONTEXT` 指定脚本允许的本机 Colima 上下文。需支持 Compose `!override`、卷子路径和内联 Dockerfile。预备 `php:8.4-apache` 和 `mysql:5.7.44`（linux/amd64）；缺镜像时构建或拉取需要联网。
 - 自动检查优先用 Ubuntu 环境，少用 GitHub 托管额度。完整 CI 的合同是 [.github/workflows/forum.yml](../../.github/workflows/forum.yml)，手动触发跑 release 级别。
+- GitHub 上离线检查和各隔离套件并行执行。两轮 API 各用一台新机器，手动触发时先通过 10 站再演练 100 站。`forum` 汇总所有结果。单独复现某轮可用 `docker/verify isolated api-2`，本地全量命令仍按顺序执行。
 - 各平台结果分开记。Mac 通过不能证明 Linux 通过，模拟支付不能证明真实支付。
 
 ## 证据对齐

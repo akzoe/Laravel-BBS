@@ -130,6 +130,13 @@ recovery_expect(
     in_array('010_invite_code_read_indexes', migration_structure($columns, $keys, true, 9), true),
     '010 完整索引应可补记'
 );
+recovery_reject(fn () => migration_structure($columns, $keys, true, 11), '011 缺支付发起状态');
+$columns['live_payment_receipts']['dispatch_state'] = ['varchar(8)', 'YES', null, 'ascii_bin', ''];
+recovery_reject(fn () => migration_structure($columns, $keys, true, 12), '012 缺领用账号');
+$columns['invite_codes']['recipient_user_id'] = ['int(10) unsigned', 'YES', null, null, ''];
+recovery_reject(fn () => migration_structure($columns, $keys, true, 11), '012 缺领用索引');
+$keys['invite_codes']['invite_recipient_status'] = '1:recipient_user_id,status';
+recovery_expect(array_slice(migration_structure($columns, $keys, true, 10), -2) === ['011_payment_dispatch', '012_invite_recipient'], '011/012 补记');
 $indexSql = migration_scripts()['009_support_claimed_order'];
 $lockProbe = new RecoveryLockProbe(30);
 migration_execute($lockProbe, '009_support_claimed_order', $indexSql);

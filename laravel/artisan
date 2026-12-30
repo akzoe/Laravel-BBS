@@ -4,6 +4,7 @@
 declare(strict_types=1);
 
 use Illuminate\Foundation\Application;
+use Illuminate\Foundation\Bootstrap\LoadConfiguration;
 use Laravel\Boost\BoostServiceProvider;
 use Laravel\Mcp\Server\McpServiceProvider;
 use Laravel\Roster\RosterServiceProvider;
@@ -33,5 +34,12 @@ $app = Application::configure(basePath: __DIR__)
     ], withBootstrapProviders: false)
     ->create();
 
+// Laravel merges sample connection names into database.connections. Limit
+// both the MCP server and its execute-tool subprocess to the local allowlist.
+$app->afterBootstrapping(LoadConfiguration::class, static function (Application $app): void {
+    $config = $app['config'];
+    $names = $config->get('database.default') === 'forum' ? ['sqlite', 'forum'] : ['sqlite'];
+    $config->set('database.connections', array_intersect_key($config->get('database.connections'), array_flip($names)));
+});
 $app->useEnvironmentPath(__DIR__ . '/bootstrap');
 exit($app->handleCommand(new ArgvInput()));

@@ -47,7 +47,7 @@ function getDashboardStats() {
         UNION ALL
         SELECT 'orders_yesterday', COUNT(*) FROM payment_orders WHERE paid_at >= ? AND paid_at < ? AND $payments
         UNION ALL
-        SELECT 'invites_unused', COUNT(*) FROM invite_codes WHERE status = 'active' AND used_by IS NULL AND used_at IS NULL
+        SELECT 'invites_unused', COUNT(*) FROM invite_codes WHERE status = 'active' AND used_by IS NULL AND recipient_user_id IS NULL AND used_at IS NULL
         UNION ALL
         SELECT 'invites_total', COUNT(*) FROM invite_codes
         UNION ALL

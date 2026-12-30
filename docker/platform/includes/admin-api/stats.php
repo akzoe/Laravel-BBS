@@ -40,7 +40,7 @@ function platform_admin_stats_ops(string $operation, PDO $db, string $site): voi
                 $stats[$key] = str_starts_with($key, 'revenue_') ? (float)$value : (int)$value;
             }
             $invites = $db->query("SELECT COUNT(*) AS invites_total,
-                COUNT(CASE WHEN status = 'active' AND used_by IS NULL AND used_at IS NULL THEN 1 END) AS invites_active,
+                COUNT(CASE WHEN status = 'active' AND used_by IS NULL AND recipient_user_id IS NULL AND used_at IS NULL THEN 1 END) AS invites_active,
                 COUNT(CASE WHEN status = 'used' THEN 1 END) AS invites_used,
                 COUNT(CASE WHEN status = 'revoked' THEN 1 END) AS invites_revoked,
                 COUNT(CASE WHEN status = 'refund_hold' THEN 1 END) AS invites_refund_hold
@@ -113,15 +113,14 @@ function platform_admin_stats_ops(string $operation, PDO $db, string $site): voi
                 FROM payment_orders WHERE status IN ('paid','refund_pending','refunded') AND $paid")->fetch();
             $pending = $db->query("SELECT COUNT(CASE WHEN status = 'pending' THEN 1 END) AS pending,
                 COUNT(CASE WHEN status = 'refund_pending' THEN 1 END) AS refund_pending FROM payment_orders")->fetch();
-            $invites = $db->query("SELECT COUNT(CASE WHEN c.status = 'active' AND c.used_by IS NULL AND c.used_at IS NULL THEN 1 END) AS active_count,
+            $invites = $db->query("SELECT COUNT(CASE WHEN c.status = 'active' AND c.used_by IS NULL AND c.recipient_user_id IS NULL AND c.used_at IS NULL THEN 1 END) AS active_count,
                 COUNT(CASE WHEN c.status = 'used' THEN 1 END) AS used_count,
                 COUNT(CASE WHEN c.status = 'used' AND $used THEN 1 END) AS period_used,
                 COUNT(CASE WHEN c.order_id IS NULL AND c.amount = 0 AND $issued THEN 1 END) AS free_issued,
                 COUNT(CASE WHEN c.status = 'used' AND c.order_id IS NULL AND c.amount = 0 AND $used THEN 1 END) AS free_used,
                 COUNT(DISTINCT CASE WHEN c.status = 'used' AND $used THEN u.id END) AS identified_users,
                 COUNT(CASE WHEN c.status = 'used' AND u.id IS NULL AND $used THEN 1 END) AS unidentified_codes
-                FROM invite_codes c LEFT JOIN users u ON u.username = c.used_by
-                    AND c.used_by NOT REGEXP '^[0-9a-fA-F]{32}$'")->fetch();
+                FROM invite_codes c LEFT JOIN users u ON u.user_id = c.recipient_user_id")->fetch();
             $login = platform_reporting_range('last_login_at', $period);
             $users = $db->query("SELECT COUNT(CASE WHEN $created THEN 1 END) AS new_count,
                 COUNT(CASE WHEN last_login_at IS NOT NULL AND $login THEN 1 END) AS active_count FROM users")->fetch();

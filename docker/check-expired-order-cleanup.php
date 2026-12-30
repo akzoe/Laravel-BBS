@@ -46,6 +46,13 @@ final class CleanupStatement extends PDOStatement
 
 final class CleanupDatabase extends PDO
 {
+    public bool $active = false;
+    public int $commits = 0;
+    public int $rollbacks = 0;
+    public function inTransaction(): bool { return $this->active; }
+    public function beginTransaction(): bool { return $this->active = true; }
+    public function commit(): bool { ++$this->commits; $this->active = false; return true; }
+    public function rollBack(): bool { ++$this->rollbacks; $this->active = false; return true; }
     public array $queries = [];
     public array $statements = [];
 
@@ -157,9 +164,12 @@ function getDatabase(): PDO
     return $GLOBALS['cleanup_site_database'];
 }
 
-function logAdminAction(string $action, ?string $targetType, ?int $targetId, array $details = []): void
+function logAdminAction(string $action, ?string $targetType, ?int $targetId, array $details = []): bool
 {
+    if (!$GLOBALS['audit_ok']) return false;
+    cleanup_expect(getDatabase()->inTransaction(), '审计必须和删除在同一事务');
     $GLOBALS['cleanup_site_log'] = [$action, $targetType, $targetId, $details];
+    return true;
 }
 
 function jsonResponse(bool $success, string $message = '', mixed $data = null): never
@@ -167,7 +177,19 @@ function jsonResponse(bool $success, string $message = '', mixed $data = null): 
     throw new CleanupResponse(200, compact('success', 'message', 'data'));
 }
 
+function writeLog(string $message, string $level, array $context): void {}
+
 $_POST = ['action' => 'clear_expired_orders'];
+$GLOBALS['audit_ok'] = false;
+try {
+    require __DIR__ . '/../zhongkao/admin/actions/system_actions.php';
+    throw new RuntimeException('审计失败未返回');
+} catch (CleanupResponse $response) {
+    cleanup_expect(!$response->body['success'] && $siteDatabase->rollbacks === 1 && $siteDatabase->commits === 0
+        && !$siteDatabase->active && $GLOBALS['cleanup_site_log'] === null, '审计失败未回滚');
+}
+$GLOBALS['audit_ok'] = true;
+$siteDatabase->queries = $siteDatabase->statements = [];
 try {
     require __DIR__ . '/../zhongkao/admin/actions/system_actions.php';
     throw new RuntimeException('站点清理接口未返回');
@@ -178,6 +200,7 @@ try {
         'data' => ['count' => 7],
     ], '站点清理响应不符');
 }
+cleanup_expect($siteDatabase->commits === 1 && !$siteDatabase->active, '重试未提交');
 cleanup_expect(count($siteDatabase->queries) === 1, '站点清理应只执行一条删除语句');
 cleanup_expect($siteDatabase->statements[0]->params === [], '站点清理不应传日期参数');
 cleanup_assert_query($siteDatabase->queries[0], '站点清理');

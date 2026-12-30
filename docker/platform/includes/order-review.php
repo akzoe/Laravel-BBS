@@ -61,7 +61,7 @@ function platform_order_review(PDO $db, string $order_id, string $reference, str
             }
         }
 
-        $query = $db->prepare('SELECT id, status, used_by, used_at FROM invite_codes WHERE order_id = ? FOR UPDATE');
+        $query = $db->prepare('SELECT id, status, used_by, recipient_user_id, used_at FROM invite_codes WHERE order_id = ? FOR UPDATE');
         $query->execute([$order_id]);
         $invite = $query->fetch();
         if (!$invite) {
@@ -69,7 +69,7 @@ function platform_order_review(PDO $db, string $order_id, string $reference, str
         }
 
         if (in_array($invite['status'], ['active', 'refund_hold'], true)
-            && ($invite['used_by'] !== null || $invite['used_at'] !== null)) {
+            && ($invite['used_by'] !== null || $invite['recipient_user_id'] !== null || $invite['used_at'] !== null)) {
             throw new DomainException('原码有使用记录，状态待核对。');
         }
 

@@ -14,7 +14,9 @@ function platform_category_slug(string $slug): string
 
 function platform_default_categories($slugs, $names): array
 {
-    if (!is_array($slugs) || !is_array($names) || array_keys($slugs) !== array_keys($names) || count($slugs) > 100) {
+    $limit = 100;
+    // The defaults form appends four empty rows for new categories.
+    if (!is_array($slugs) || !is_array($names) || count($slugs) > $limit + 4 || array_keys($slugs) !== array_keys($names)) {
         throw new InvalidArgumentException('请成对填写默认栏目的标识和名称。');
     }
     $categories = [];
@@ -31,6 +33,9 @@ function platform_default_categories($slugs, $names): array
             throw new InvalidArgumentException('默认栏目标识不能重复。');
         }
         $categories[$slug] = ['slug' => $slug, 'name' => platform_name($name)];
+    }
+    if (count($categories) > $limit) {
+        throw new InvalidArgumentException("默认栏目最多 {$limit} 个。");
     }
     return array_values($categories);
 }

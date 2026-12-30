@@ -58,13 +58,15 @@ for ($i = 0; $i < 2; $i++) {
 $codes = local_checkout_available_codes($db, $digest);
 verify_step(count($codes) === 1 && $db->query('SELECT amount FROM invite_codes')->fetchColumn() === '2.30', 'Deliver once at original price');
 $input = ['username' => 'pilot', 'password' => 'ignored', 'confirm_password' => 'ignored', 'invite_code' => $codes[0]];
-foreach (["used_by='prior'", 'used_at=UTC_TIMESTAMP()'] as $change) {
+foreach (["used_by='prior'", 'used_at=UTC_TIMESTAMP()', 'recipient_user_id=7'] as $change) {
     $db->exec("UPDATE invite_codes SET $change");
     verify_step(!local_checkout_available_codes($db, $digest) && !registerUser($input)['success'], 'Prior use must block delivery and registration');
     verify_step(!$db->inTransaction() && local_checkout_buyer_orders($db, $digest)[$order]['invite_status'] === 'inconsistent', 'Prior use readback');
-    $db->exec('UPDATE invite_codes SET used_by=NULL, used_at=NULL');
+    $db->exec('UPDATE invite_codes SET used_by=NULL, recipient_user_id=NULL, used_at=NULL');
 }
 verify_step(registerUser($input)['success'], 'First use');
+verify_step((int)$db->query('SELECT COUNT(*) FROM invite_codes i JOIN users u ON u.user_id = i.recipient_user_id')->fetchColumn() === 1,
+    'Registration stores the site member number');
 $stored = $db->query('SELECT password FROM users')->fetchColumn();
 verify_step(password_verify($input['password'], $stored) && !password_needs_rehash($stored, PASSWORD_ARGON2ID), 'Registration hash');
 $input['username'] = 'other';
