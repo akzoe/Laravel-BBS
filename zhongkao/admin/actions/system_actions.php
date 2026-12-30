@@ -38,6 +38,7 @@ switch ($action) {
 
     case 'clear_expired_orders':
         try {
+            $pdo->beginTransaction();
             $stmt = $pdo->prepare(
                 "DELETE po FROM payment_orders po
                  WHERE (po.status = 'cancelled' OR (po.status = 'pending' AND po.payment_type = 'fixture'))
@@ -52,13 +53,18 @@ switch ($action) {
             );
             $stmt->execute();
             $count = $stmt->rowCount();
-            logAdminAction('clear_expired_orders', 'payment_orders', 0, ['deleted_count' => $count]);
-            jsonResponse(true, '成功清除过期订单', ['count' => $count]);
-        } catch (PDOException $error) {
+            if (!logAdminAction('clear_expired_orders', 'payment_orders', 0, ['deleted_count' => $count])) {
+                throw new RuntimeException('清理审计未写入');
+            }
+            $pdo->commit();
+        } catch (Throwable $error) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
             writeLog('清除过期订单失败', 'error', ['error' => $error->getMessage()]);
             jsonResponse(false, '清理失败，请稍后重试。');
         }
-        break;
+        jsonResponse(true, '成功清除过期订单', ['count' => $count]);
 
     default:
         jsonResponse(false, '未知操作');

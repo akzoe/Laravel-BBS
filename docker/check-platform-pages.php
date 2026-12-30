@@ -14,6 +14,8 @@ function platform_clear_pending_tasks_cache(PDO $db, string $site): void
 require __DIR__ . '/platform/includes/admin-api/audit.php';
 require __DIR__ . '/platform/includes/platform-settings.php';
 require __DIR__ . '/platform/includes/admin-api/query.php';
+require __DIR__ . '/platform/includes/admin-api/logs.php';
+require __DIR__ . '/platform/includes/platform-categories.php';
 require __DIR__ . '/platform/includes/admin-api/orders.php';
 require __DIR__ . '/platform/includes/admin-api/threads.php';
 require __DIR__ . '/platform/includes/admin-api/replies.php';
@@ -151,8 +153,8 @@ echo "PASS platform pagination, partial results, settings rollback and moderatio
 $inviteDb = new PDO('sqlite::memory:', null, null, [PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
 $inviteDb->exec("CREATE TABLE invite_codes(
     id INTEGER PRIMARY KEY, code TEXT, order_id TEXT, amount TEXT, status TEXT,
-    used_by TEXT, used_at TEXT, created_at TEXT)");
-$inviteInsert = $inviteDb->prepare('INSERT INTO invite_codes VALUES (?, ?, NULL, ?, ?, ?, ?, ?)');
+    used_by TEXT, used_at TEXT, created_at TEXT, recipient_user_id INTEGER)");
+$inviteInsert = $inviteDb->prepare('INSERT INTO invite_codes VALUES (?, ?, NULL, ?, ?, ?, ?, ?, NULL)');
 foreach ([
     [1, 'A1', '0.00', 'active', null, null, '2026-01-01 00:00:00'],
     [2, 'A2', '0.00', 'active', 'alice', null, '2026-01-02 00:00:00'],
@@ -165,9 +167,10 @@ foreach ([
 ] as $row) {
     $inviteInsert->execute($row);
 }
+$inviteDb->exec("INSERT INTO invite_codes VALUES (9, 'A9', NULL, '0.00', 'active', NULL, NULL, '2026-01-09', 7)");
 $filterCases = [
     'active' => [1],
-    'inconsistent' => [4, 3, 2],
+    'inconsistent' => [9, 4, 3, 2],
     'used' => [6, 5],
     'revoked' => [7],
     'refund_hold' => [8],
@@ -188,6 +191,14 @@ $_GET = ['status' => 'used'];
 platform_admin_invite_read_ops('exportInviteCodes', $inviteDb, 'a');
 check_platform(array_column($page_result['invites'], 'id') === [6, 5] && $page_result['total'] === 2
     && $page_result['exported'] === 2, '邀请码状态导出错误');
+$inviteDb->exec("CREATE TABLE users(id INTEGER PRIMARY KEY, username);
+    INSERT INTO users VALUES (1,'reviewer');
+    CREATE TABLE operation_logs(user_id INTEGER, username, action, target_type, target_id INTEGER, details, ip_address, user_agent)");
+$platform_test_input = ['ids' => [1, 9]];
+platform_admin_invite_write_ops('batchDeleteInviteCodes', $inviteDb, 'a');
+unset($platform_test_input);
+check_platform($page_result['deleted'] === 1 && $inviteDb->query('SELECT id FROM invite_codes WHERE id IN (1,9)')->fetchColumn() === 9,
+    '已有领用账号的码不能按未使用码删除');
 echo "PASS platform invite status filters preserve effective status and ordering\n";
 
 $db = new PDO('sqlite::memory:', null, null, [PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
@@ -357,8 +368,8 @@ $replyDb->exec("CREATE TABLE users(id INTEGER PRIMARY KEY, username);
         (10,3,10,'拒绝十','rejected','2026-01-01','2026-01-01');
     CREATE TABLE moderation_logs(id INTEGER PRIMARY KEY, content_type, content_id INTEGER, user_id INTEGER,
         action, old_status, new_status, reason, created_at DEFAULT CURRENT_TIMESTAMP);
-    CREATE TABLE operation_logs(user_id INTEGER, username, action, target_type, target_id INTEGER,
-        details, ip_address, user_agent)");
+    CREATE TABLE operation_logs(id INTEGER PRIMARY KEY, user_id INTEGER, username, action, target_type, target_id INTEGER,
+        details, ip_address, user_agent, created_at DEFAULT CURRENT_TIMESTAMP)");
 $replyCounts = fn() => $replyDb->query('SELECT reply_count FROM threads ORDER BY id')->fetchAll(PDO::FETCH_COLUMN);
 $deltaQueries = fn() => array_values(array_filter(ReplyModerationStatement::$queries,
     fn($query) => str_contains($query[0], 'reply_count = reply_count + CASE id')));
@@ -469,5 +480,63 @@ ReplyModerationStatement::$queries = [];
 platform_adjust_reply_counts($replyDb, [1 => 0, 2 => 0]);
 check_platform($deltaQueries() === [], 'platform zero deltas must not update threads');
 
-unset($GLOBALS['platform_test_input']);
 echo "PASS platform reply moderation mixed transitions, exact counts, rollback and stale retries\n";
+
+$replyDb->exec("INSERT INTO threads(id,status,reply_count) VALUES (20,'reviewing',0),(21,'reviewing',0),(22,'reviewing',0);
+    INSERT INTO replies(id,thread_id,status) VALUES (20,1,'reviewing'),(21,1,'reviewing')");
+foreach (['thread', 'reply'] as $type) {
+    $write = "platform_admin_{$type}_write_ops";
+    foreach (['approve' => 20, 'reject' => 21] as $decision => $id) {
+        $operation = $decision . ucfirst($type);
+        $GLOBALS['platform_test_input'] = ['id' => $id];
+        $clearsBefore = count($platformCacheClears);
+        $write($operation, $replyDb, 'pilot');
+        check_platform(array_slice($platformCacheClears, $clearsBefore) === ['pilot'], "$operation cleared the wrong site cache");
+    }
+}
+echo "PASS platform single thread and reply decisions clear only the selected site's pending cache\n";
+
+$GLOBALS['platform_test_input'] = ['ids' => [22]];
+platform_admin_thread_write_ops('batchApproveThreads', $replyDb, 'a');
+unset($GLOBALS['platform_test_input']);
+foreach (['listOperationLogs', 'downloadLogs'] as $operation) {
+    foreach (['batchApproveThreads', 'batchDeleteThreads', 'batch_approve_replies'] as $action) {
+        $_GET = ['action' => $action, 'log_type' => 'operation'];
+        platform_admin_log_ops($operation, $replyDb, 'a');
+        check_platform(array_column($page_result['logs'], 'action') === [$action], "$operation failed to filter $action");
+    }
+    foreach (['action' => 'BAD', 'target_type' => 'batchApproveThreads'] as $field => $value) {
+        $_GET = [$field => $value, 'log_type' => 'operation'];
+        try {
+            platform_admin_log_ops($operation, $replyDb, 'a');
+            throw new LogicException("$operation accepted invalid $field");
+        } catch (InvalidArgumentException) {}
+    }
+}
+foreach (['listModerationLogs', 'downloadLogs'] as $operation) {
+    $_GET = ['action' => 'batchApproveThreads', 'log_type' => 'moderation'];
+    try {
+        platform_admin_log_ops($operation, $replyDb, 'a');
+        throw new LogicException("$operation accepted an operation-only moderation action");
+    } catch (InvalidArgumentException) {}
+}
+echo "PASS platform operation log list and export filter recorded batch actions\n";
+
+$slugs = array_map(fn($i) => "category-$i", range(1, 100));
+$names = array_map(fn($i) => "栏目 $i", range(1, 100));
+$blanks = array_fill(0, 4, '');
+$categories = platform_default_categories([...$slugs, ...$blanks], [...$names, ...$blanks]);
+check_platform(array_column($categories, 'slug') === $slugs && array_column($categories, 'name') === $names,
+    'Default category form must preserve 100 populated rows and skip four blank rows');
+foreach ([
+    [[...$slugs, 'extra'], [...$names, '超限']],
+    [[...$slugs, ...$blanks, ''], [...$names, ...$blanks, '']],
+    [['extra'], ['']],
+    [[''], ['缺少标识']],
+] as [$invalidSlugs, $invalidNames]) {
+    try {
+        platform_default_categories($invalidSlugs, $invalidNames);
+        throw new LogicException('Default categories accepted an extra or incomplete row');
+    } catch (InvalidArgumentException) {}
+}
+echo "PASS platform default category form blank rows and populated limit\n";

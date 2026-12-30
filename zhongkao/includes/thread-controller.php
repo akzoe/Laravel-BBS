@@ -80,9 +80,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['admin_action']) && $c
             case 'delete_thread':
                 try {
                     $pdo->beginTransaction();
-                    $stmt = $pdo->prepare("UPDATE threads SET status = 'deleted', reply_count = 0 WHERE id = ?");
-                    $stmt->execute([$thread_id]);
-                    $stmt = $pdo->prepare("UPDATE replies SET status = 'deleted' WHERE thread_id = ?");
+                    // 软删除只隐藏主题，恢复时沿用各回复原有的审核状态和计数。
+                    $stmt = $pdo->prepare("UPDATE threads SET status = 'deleted' WHERE id = ?");
                     $stmt->execute([$thread_id]);
                     $pdo->commit();
                     if (function_exists('clearPendingTasksCache')) {
@@ -198,7 +197,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['admin_action']) && $c
 }
 
 // 处理回复提交
+$replyDraft = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reply']) && $is_logged_in) {
+    $replyDraft = is_string($_POST['content'] ?? null) ? $_POST['content'] : '';
     $csrf_token = $_POST['csrf_token'] ?? '';
     if (!is_string($csrf_token) || !verifyCSRFToken($csrf_token)) {
         $reply_error = '安全验证失败，请重新提交';
@@ -230,5 +231,5 @@ $total_pages = $reply_data['pages'];
 
 // 显示回复成功提示
 if (($_GET['reply'] ?? '') === 'success' && $has_replied) {
-    $reply_success = '回复成功！' . (!empty($thread['hidden_content']) ? '现在您可以查看帖子中的隐藏内容了。' : '');
+    $reply_success = '回复成功！' . (trim((string) ($thread['hidden_content'] ?? '')) !== '' ? '现在您可以查看帖子中的隐藏内容了。' : '');
 }

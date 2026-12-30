@@ -79,7 +79,7 @@ function local_checkout_create_order(PDO $db, string $receipt_digest, string $co
 function local_checkout_buyer_orders(PDO $db, string $receipt_digest): array
 {
     $stmt = $db->prepare("SELECT p.order_id, p.amount,
-                                 CASE WHEN d.status = 'active' AND (d.used_by IS NOT NULL OR d.used_at IS NOT NULL)
+                                 CASE WHEN d.status = 'active' AND (d.used_by IS NOT NULL OR d.recipient_user_id IS NOT NULL OR d.used_at IS NOT NULL)
                                       THEN 'inconsistent' ELSE d.status END AS invite_status,
                                  CASE
                                      WHEN p.status <> 'pending' THEN p.status
@@ -103,7 +103,7 @@ function local_checkout_available_codes(PDO $db, string $receipt_digest): array
                           JOIN payment_orders p ON p.order_id = r.order_id
                           JOIN invite_codes d ON d.order_id = p.order_id
                           WHERE r.receipt_digest = UNHEX(?) AND p.payment_type = 'local_checkout'
-                                AND p.status = 'paid' AND d.status = 'active' AND d.used_by IS NULL AND d.used_at IS NULL
+                                AND p.status = 'paid' AND d.status = 'active' AND d.used_by IS NULL AND d.recipient_user_id IS NULL AND d.used_at IS NULL
                           ORDER BY p.paid_at, p.id");
     $stmt->execute([$receipt_digest]);
     return $stmt->fetchAll(PDO::FETCH_COLUMN);

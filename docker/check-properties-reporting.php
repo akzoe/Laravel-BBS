@@ -37,8 +37,8 @@ if (class_exists(PDO\Sqlite::class)) {
     $db->sqliteCreateFunction('regexp', $regexp);
 }
 $db->exec("CREATE TABLE payment_orders(id INTEGER PRIMARY KEY, order_id TEXT, status TEXT, amount NUMERIC, created_at TEXT, paid_at TEXT);
-    CREATE TABLE users(id INTEGER PRIMARY KEY, username TEXT, credit_score INTEGER, status TEXT);
-    CREATE TABLE invite_codes(order_id TEXT, amount NUMERIC, status TEXT, used_by TEXT, created_at TEXT, used_at TEXT);
+    CREATE TABLE users(id INTEGER PRIMARY KEY, username TEXT, user_id INTEGER, credit_score INTEGER, status TEXT);
+    CREATE TABLE invite_codes(order_id TEXT, amount NUMERIC, status TEXT, used_by TEXT, recipient_user_id INTEGER, created_at TEXT, used_at TEXT);
     CREATE TABLE threads(user_id INTEGER, status TEXT, is_premium INTEGER);
     CREATE TABLE replies(user_id INTEGER, status TEXT)");
 $insert = $db->prepare("INSERT INTO payment_orders VALUES (?, ?, ?, ?, '2023-12-31', ?)");
@@ -78,14 +78,14 @@ foreach ([-86400, -1, 0, 1, 86400, 86401, 172800] as $from) {
 }
 
 $legacy = str_repeat('a', 32);
-$db->exec("INSERT INTO users VALUES (1, 'alice', 10, 'active'), (2, '$legacy', 20, 'active')");
-$code = $db->prepare("INSERT INTO invite_codes VALUES (?, ?, ?, ?, '2024-02-28', '2024-02-29')");
+$db->exec("INSERT INTO users VALUES (1, 'alice', 1001, 10, 'active'), (2, '$legacy', 1002, 20, 'active')");
+$code = $db->prepare("INSERT INTO invite_codes VALUES (?, ?, ?, ?, ?, '2024-02-28', '2024-02-29')");
 $used = $unknown = $free = $issued = 0;
 $identified = [];
 foreach (['alice', 'removed', $legacy, null] as $name) {
     foreach ([null, 'o2'] as $order) {
         foreach (['active', 'used'] as $status) {
-            $code->execute([$order, $order ? 2.75 : 0, $status, $name]);
+            $code->execute([$order, $order ? 2.75 : 0, $status, $name, $name === 'alice' && $status === 'used' ? 1001 : null]);
             $issued += (int)($order === null);
             if ($status === 'used') {
                 ++$used;

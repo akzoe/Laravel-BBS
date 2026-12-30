@@ -39,7 +39,7 @@ final class WorkflowSample extends PDO
     public array $order = [
         'order_id' => ORDER_ID, 'payment_type' => 'wechat_official', 'amount' => '2.30', 'status' => 'paid',
         'paid_at' => '2026-12-17 00:04:00', 'receipt_paid_at' => '2026-12-17 00:06:00',
-        'provider' => 'wechat', 'trade_id' => 'TRADE-1', 'code_id' => 31, 'code' => null,
+        'provider' => 'wechat', 'trade_id' => 'TRADE-1', 'code_id' => null, 'code' => null,
         'code_status' => null, 'code_amount' => null, 'used_by' => null, 'used_at' => null,
     ];
     public array $ticket = [
@@ -53,6 +53,7 @@ final class WorkflowSample extends PDO
 
     public function __construct(private string $digest) {}
     public function state(): array { return [$this->order, $this->ticket, $this->events]; }
+    public function lastInsertId(?string $name = null): string { return (string) $this->order['code_id']; }
     public function branch(): self
     {
         workflow_check(!$this->inTransaction(), '只能复制已提交的状态');
@@ -111,6 +112,10 @@ final class WorkflowSample extends PDO
             return $order['code'];
         }
         if (str_starts_with($sql, 'SELECT')) {
+            if (str_starts_with($sql, 'SELECT 1 FROM support_tickets')) {
+                workflow_check(str_contains($sql, 'FOR UPDATE') || str_contains($sql, 'LOCK IN SHARE MODE'), '未锁定售后记录');
+                return $ticket['order_id'] === $args[0];
+            }
             workflow_check(str_contains($sql, 'FOR UPDATE'), '处理前未锁定原记录');
             if (str_contains($sql, 'FROM support_tickets')) {
                 workflow_check($args === [TICKET_NO], '工单号错误');
@@ -126,6 +131,7 @@ final class WorkflowSample extends PDO
         if (str_starts_with($sql, 'INSERT INTO invite_codes')) {
             workflow_check($order['code'] === null && $args[1] === ORDER_ID && str_contains($sql, "'active'"), '重复补发或关联错单');
             [$order['code'], , $order['code_amount']] = $args;
+            $order['code_id'] = 31;
             $order['code_status'] = 'active';
         } elseif (str_starts_with($sql, 'UPDATE payment_orders')) {
             workflow_check($args[1] === ORDER_ID, '更新错订单');
@@ -180,6 +186,15 @@ $recover = ['action' => 'recover'] + $form;
 $_COOKIE[LIVE_PAYMENT_RECEIPT_COOKIE] = str_repeat('2', 64);
 workflow_reject($db, fn() => live_checkout_redeliver($db, ORDER_ID), '付款凭据待核对，请联系人工客服。', '非原浏览器补码');
 $_COOKIE[LIVE_PAYMENT_RECEIPT_COOKIE] = str_repeat('1', 64);
+// Both serializations of the order lock must return one and the same invite.
+$staffFirst = $db->branch();
+$replacement = support_handle($staffFirst, TICKET_NO, ['verified_undelivered' => '1'] + $recover);
+live_checkout_redeliver($staffFirst, ORDER_ID);
+workflow_check($replacement && $staffFirst->order['code'] === $replacement && count($staffFirst->events) === 1,
+    '客服先补发后买家不可另发');
+$staffFirst->order['code'] = $staffFirst->order['code_id'] = $staffFirst->order['code_status'] = null;
+workflow_reject($staffFirst, fn() => live_checkout_redeliver($staffFirst, ORDER_ID),
+    '已有售后或领用记录，请联系人工客服核对交付情况。', '客服补发后丢失原码不能自助另发');
 live_checkout_redeliver($db, ORDER_ID);
 $code = $db->order['code'];
 workflow_check($code && $db->order['code_amount'] === '2.30', '补发缺码未保留原金额');

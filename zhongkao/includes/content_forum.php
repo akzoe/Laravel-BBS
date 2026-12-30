@@ -65,7 +65,8 @@ function getThreadListByCategory(int $category_id, int $page, int $per_page): ?a
 }
 
 function threadBodyError(string $content): ?string {
-    $text = trim(strip_tags($content));
+    [$masked, $links] = maskForumMarkdownLinks($content);
+    $text = trim(strtr(strip_tags($masked), array_map(static fn($link) => substr($link, 1, -1), $links)));
     if ($text === '') {
         return '帖子内容不能为空';
     }
@@ -491,6 +492,10 @@ function recountThreadReplies(PDO $pdo, int $threadId): void {
  * @return array 操作结果
  */
 function addReply($thread_id, $user_id, $content) {
+    if (!is_string($content) || !hasForumText(strip_tags($content))) {
+        return ['success' => false, 'error' => '回复内容不能为空'];
+    }
+
     $pdo = getDatabase();
     if (!$pdo) {
         return ['success' => false, 'error' => '暂时无法提交，请保留已写的内容，稍后重试。'];

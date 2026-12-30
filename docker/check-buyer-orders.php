@@ -17,6 +17,7 @@ $cases = [
     [['invite_status' => null, 'code' => null], 'paid', true, null, '找回邀请码'],
     [['invite_status' => 'used'], 'paid', true, 'used', '已使用'],
     [['used_by' => 'member'], 'paid', true, null, '暂不可用'],
+    [['recipient_user_id' => 7], 'paid', true, null, '暂不可用'],
     [['used_at' => '2026-12-17 12:05:00'], 'paid', true, null, '暂不可用'],
     [['invite_status' => 'refund_hold'], 'paid', true, null, '暂不可用'],
     [['status' => 'refund_pending'], 'refund_pending', false, null, '退款处理中'],

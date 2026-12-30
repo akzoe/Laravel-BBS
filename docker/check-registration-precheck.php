@@ -53,6 +53,7 @@ final class RegistrationPrecheckStatement extends PDOStatement
             $usable = is_array($invite)
                 && ($invite['status'] ?? null) === 'active'
                 && ($invite['used_by'] ?? null) === null
+                && ($invite['recipient_user_id'] ?? null) === null
                 && ($invite['used_at'] ?? null) === null;
             $this->rows = [[isset($this->state->users[$username]) ? 1 : 0, $usable ? 1 : 0]];
         } elseif ($sql === 'SELECT id FROM users WHERE username = ?') {
@@ -61,15 +62,17 @@ final class RegistrationPrecheckStatement extends PDOStatement
                 $this->rows = [['id' => $this->state->users[$username]['id']]];
             }
         } elseif (str_starts_with($sql, 'UPDATE invite_codes SET status = \'used\'')) {
-            [$username, $code] = $this->params;
+            [$username, $recipient, $code] = $this->params;
             $invite = $this->state->invites[$code] ?? null;
             if (is_array($invite)
                 && ($invite['status'] ?? null) === 'active'
                 && ($invite['used_by'] ?? null) === null
+                && ($invite['recipient_user_id'] ?? null) === null
                 && ($invite['used_at'] ?? null) === null) {
                 $this->state->invites[$code] = [
                     'status' => 'used',
                     'used_by' => $username,
+                    'recipient_user_id' => $recipient,
                     'used_at' => 'claimed',
                 ];
                 $this->affected = 1;
@@ -211,6 +214,7 @@ $state = $GLOBALS['registrationState'] = new RegistrationPrecheckState();
 $state->users['existing_user'] = ['id' => 1, 'user_id' => 1000];
 $state->invites = [
     'USED_CODE' => ['status' => 'used', 'used_by' => 'prior', 'used_at' => '2026-01-01 00:00:00'],
+    'RECIPIENT_CODE' => ['status' => 'active', 'recipient_user_id' => 7],
     'PARTIAL_CODE' => ['status' => 'active', 'used_by' => 'prior', 'used_at' => null],
     'SPARE_CODE' => ['status' => 'active', 'used_by' => null, 'used_at' => null],
     'GOOD_CODE' => ['status' => 'active', 'used_by' => null, 'used_at' => null],
@@ -236,6 +240,8 @@ registrationPrecheckExpect(!$unknownResult['success']
     && str_contains($unknownResult['error'], '邀请码无效或已被使用')
     && $state->hashCalls === 0, '不存在的邀请码必须在计算 Argon2 前拒绝');
 
+$form['invite_code'] = 'RECIPIENT_CODE';
+registrationPrecheckExpect(!registerUser($form)['success'] && $state->hashCalls === 0, '已有领用账号的码不可注册');
 $form['invite_code'] = 'PARTIAL_CODE';
 $partialResult = registerUser($form);
 registrationPrecheckExpect(!$partialResult['success']
@@ -272,6 +278,7 @@ registrationPrecheckExpect($validResult['success'] === true
     && $created['password'] === $state->lastHash
     && $state->invites['GOOD_CODE']['status'] === 'used'
     && $state->invites['GOOD_CODE']['used_by'] === 'new_member'
+    && $state->invites['GOOD_CODE']['recipient_user_id'] === $created['user_id']
     && !$state->transaction, '有效邀请码仍须完成注册');
 
 $form['username'] = 'another_member';

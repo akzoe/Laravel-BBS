@@ -129,13 +129,13 @@ input[type=checkbox]{width:1.25rem;min-height:1.25rem;vertical-align:middle}butt
 <?php if (count($rows) > 25): ?><a href="<?= escape_html($base) ?>&amp;page=<?= $page + 1 ?>">下一页</a><?php endif; ?>
 <?php else: ?>
 <?php if ($error !== ''): ?><p role="alert" tabindex="-1" autofocus><?= escape_html($error) ?></p><?php endif; ?>
-<?php if ($released !== null): ?><aside>仅本次显示。只交给已通过核验的购买人，勿写入工单。原码 <code><?= escape_html($released) ?></code></aside><?php endif; ?>
+<?php if ($released !== null): ?><aside>仅本次显示。只交给已通过核验的购买人，勿写入工单。邀请码 <code><?= escape_html($released) ?></code></aside><?php endif; ?>
 <section><h2><?= escape_html($number) ?> · <?= escape_html($topics[$ticket['topic']]) ?> · <?= escape_html(SUPPORT_STATES[$ticket['status']]) ?></h2>
 <p><?= escape_html($ticket['created_at']) ?> · 联系邮箱 <?= escape_html($ticket['contact']) ?></p>
 <p>申请人填写的订单号 <?= escape_html($ticket['claimed_order'] === '' ? '未提供' : $ticket['claimed_order']) ?></p>
 <p><?= nl2br(escape_html($ticket['description'])) ?></p>
 <?php if ($ticket['order_id'] !== null): ?>
-<p>已核对 <?= escape_html($ticket['order_id']) ?> · <?= escape_html($ticket['provider'] === 'local' ? '模拟订单' : $ticket['provider']) ?> · <?= escape_html($ticket['amount']) ?> 元 · 原交易 <?= escape_html($ticket['trade_id'] ?? '模拟') ?></p>
+<p>已核对 <?= escape_html($ticket['order_id']) ?> · <?= escape_html($ticket['provider'] === 'local' ? '模拟订单' : $ticket['provider']) ?> · <?= escape_html($ticket['amount']) ?> 元 · 原交易 <?= escape_html($ticket['trade_id'] ?? ($ticket['provider'] === 'local' ? '模拟' : '无交易流水')) ?></p>
 <?php endif; ?>
 <?php if ($ticket['refund_ref']): ?>
 <p>退款申请号 <code><?= escape_html($ticket['refund_ref']) ?></code> · 渠道结果编号 <?= escape_html($ticket['result_ref'] ?? '待确认') ?></p>

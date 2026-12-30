@@ -110,6 +110,18 @@ function migration_structure(array $columns, array $indexes, bool $receiptFk, in
         $inviteReadReady = $inviteReadReady && $actual !== null;
     }
     $ready['010_invite_code_read_indexes'] = $inviteReadReady;
+    $dispatch = $receipt['dispatch_state'] ?? null;
+    if ($dispatch && $dispatch !== ['varchar(8)', 'YES', null, 'ascii_bin', '']) {
+        throw new RuntimeException('011 支付发起状态列不符。');
+    }
+    $ready['011_payment_dispatch'] = (bool) $dispatch;
+    $recipient = $columns['invite_codes']['recipient_user_id'] ?? null;
+    $recipientIndex = $indexes['invite_codes']['invite_recipient_status'] ?? null;
+    if (($recipient || $recipientIndex) && (!$recipient || !in_array($recipient[0], ['int unsigned', 'int(10) unsigned'], true)
+        || array_slice($recipient, 1) !== ['YES', null, null, ''] || $recipientIndex !== '1:recipient_user_id,status')) {
+        throw new RuntimeException('012 邀请码领用账号列或索引不符。');
+    }
+    $ready['012_invite_recipient'] = (bool) $recipient;
     foreach ($ready as $version => $present) {
         if ($applied >= (int) $version && !$present) {
             throw new RuntimeException("台账已记 {$version}，结构缺失。");
@@ -225,7 +237,7 @@ function apply_schema_migrations(PDO $db): array
                 if (!in_array($version, $state['record_only'], true)) {
                     migration_execute($db, $version, $scripts[$version]);
                 }
-                if (in_array((int) $version, [2, 3, 4, 9, 10], true)
+                if (in_array((int) $version, [2, 3, 4, 9, 10, 11, 12], true)
                     && !in_array($version, migration_inspect($db, $scripts)['record_only'], true)) {
                     throw new RuntimeException("迁移 {$version} 后结构不符。");
                 }

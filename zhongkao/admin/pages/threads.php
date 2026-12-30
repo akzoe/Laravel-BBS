@@ -134,9 +134,8 @@ require_once __DIR__ . '/../includes/threads-data.php';
                                         <div class="action-buttons">
                                             <?php if ($thread['status'] !== 'deleted'): ?>
                                                 <button type="button" class="btn btn-primary btn-sm"
-                                                        data-thread-id="<?php echo (int)$thread['id']; ?>"
                                                         data-thread-title="<?php echo safeOutput($thread['title']); ?>"
-                                                        data-category-id="<?php echo (int)$thread['category_id']; ?>">
+                                                        data-thread-id="<?php echo (int)$thread['id']; ?>">
                                                     <i class="fas fa-edit"></i> 编辑
                                                 </button>
                                             <?php endif; ?>
@@ -191,6 +190,7 @@ require_once __DIR__ . '/../includes/threads-data.php';
             <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(getAdminCSRFToken()); ?>">
             <input type="hidden" name="action" value="update_thread">
             <input type="hidden" name="id" id="editThreadId">
+            <input type="hidden" name="version" id="editThreadVersion">
             
             <div class="form-group">
                 <label>标题 *</label>
@@ -226,6 +226,7 @@ require_once __DIR__ . '/../includes/threads-data.php';
                 <small style="color:#666;">输入内容后点击"预览"查看渲染效果</small>
             </div>
             
+            <div id="editThreadError" role="alert" tabindex="-1" style="color:var(--admin-danger)"></div>
             <div style="margin-top:25px; display:flex; gap:10px;">
                 <button type="button" onclick="previewMarkdown()" class="btn btn-info" style="flex:0.5;">
                     <i class="fas fa-eye"></i> 预览
@@ -252,10 +253,10 @@ for (const button of document.querySelectorAll('button[data-lock-id]')) {
     });
 }
 for (const button of document.querySelectorAll('button[data-thread-id]')) {
-    button.addEventListener('click', () => editThread(button.dataset));
+    button.addEventListener('click', () => editThread(button.dataset.threadId));
 }
 
-async function editThread({threadId, threadTitle, categoryId}) {
+async function editThread(threadId) {
     const request = ++threadEditRequest;
     const formData = new FormData();
     formData.append('action', 'get_thread_data');
@@ -273,11 +274,18 @@ async function editThread({threadId, threadTitle, categoryId}) {
         }
 
         const thread = result.data;
-        document.getElementById('editThreadId').value = threadId;
-        document.getElementById('editThreadTitle').value = threadTitle;
-        document.getElementById('editThreadCategory').value = categoryId;
-        document.getElementById('editThreadContent').value = thread.content ?? '';
-        document.getElementById('editThreadHiddenContent').value = thread.hidden_content ?? '';
+        if (String(thread.id) !== threadId || !thread.version || !thread.category_id ||
+            typeof thread.title !== 'string' || typeof thread.content !== 'string' || typeof thread.hidden_content !== 'string') {
+            throw new Error('帖子数据不完整');
+        }
+        document.getElementById('editThreadId').value = thread.id;
+        document.getElementById('editThreadVersion').value = thread.version;
+        document.getElementById('editThreadTitle').value = thread.title;
+        document.getElementById('editThreadCategory').value = thread.category_id;
+        document.getElementById('editThreadContent').value = thread.content;
+        document.getElementById('editThreadHiddenContent').value = thread.hidden_content;
+        document.getElementById('editThreadForm').inert = false;
+        document.getElementById('editThreadError').textContent = '';
         document.getElementById('markdownPreview').replaceChildren();
         document.getElementById('editThreadModal').style.display = 'block';
     } catch {
@@ -328,15 +336,20 @@ async function previewMarkdown() {
 document.getElementById('editThreadForm')?.addEventListener('submit', function(e) {
     e.preventDefault();
     
-    const formData = new FormData(this);
-    const data = {};
-    formData.forEach((value, key) => data[key] = value);
-    
-    adminAjax('update_thread', data, function(result) {
-        if (result.success) {
-            closeThreadModal();
-            setTimeout(() => location.reload(), 1000);
+    const request = threadEditRequest;
+    const data = Object.fromEntries(new FormData(this));
+    this.inert = true;
+    adminAjax('update_thread', data, result => {
+        if (request !== threadEditRequest) return false;
+        this.inert = false;
+        if (!result.success) {
+            const error = document.getElementById('editThreadError');
+            error.textContent = result.message || '保存失败，请核对后重试。';
+            error.focus();
+            return false;
         }
+        closeThreadModal();
+        location.reload();
     });
 });
 

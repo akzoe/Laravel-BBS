@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 defined('MVP_INIT') || exit;
 
-const PLATFORM_INVITE_STATUS = "CASE WHEN status = 'active' AND (used_by IS NOT NULL OR used_at IS NOT NULL) THEN 'inconsistent' ELSE status END";
+const PLATFORM_INVITE_STATUS = "CASE WHEN status = 'active' AND (used_by IS NOT NULL OR recipient_user_id IS NOT NULL OR used_at IS NOT NULL) THEN 'inconsistent' ELSE status END";
 require_once __DIR__ . '/invite-generation.php';
 
 function platform_invite_status_filter(string $status, array &$params): string
@@ -14,7 +14,7 @@ function platform_invite_status_filter(string $status, array &$params): string
         return PLATFORM_INVITE_STATUS . ' = ?';
     }
     if ($status === 'active') {
-        return "status = 'active' AND used_by IS NULL AND used_at IS NULL";
+        return "status = 'active' AND used_by IS NULL AND recipient_user_id IS NULL AND used_at IS NULL";
     }
     $params[] = $status;
     return 'status = ?';
@@ -120,8 +120,8 @@ function platform_admin_invite_read_ops(string $operation, PDO $db, string $site
                 }
             }
             $stats['used_by_count'] = (int) $db->query(
-                "SELECT COUNT(DISTINCT used_by) FROM invite_codes
-                 WHERE status = 'used' AND used_by IS NOT NULL AND used_by <> ''"
+                "SELECT COUNT(DISTINCT recipient_user_id) FROM invite_codes
+                 WHERE status = 'used' AND recipient_user_id IS NOT NULL"
             )->fetchColumn();
             $trend = $db->query(
                 "SELECT DATE(used_at) AS date, COUNT(*) AS count
@@ -256,7 +256,7 @@ function platform_admin_invite_write_ops(string $operation, PDO $db, string $sit
             $deleted = platform_transact($db, function () use ($db, $ids, $actor) {
                 $placeholders = implode(',', array_fill(0, count($ids), '?'));
                 $query = $db->prepare(
-                    "DELETE FROM invite_codes WHERE id IN ($placeholders) AND order_id IS NULL AND status = 'active' AND used_by IS NULL AND used_at IS NULL"
+                    "DELETE FROM invite_codes WHERE id IN ($placeholders) AND order_id IS NULL AND status = 'active' AND used_by IS NULL AND recipient_user_id IS NULL AND used_at IS NULL"
                 );
                 $query->execute($ids);
                 $count = $query->rowCount();

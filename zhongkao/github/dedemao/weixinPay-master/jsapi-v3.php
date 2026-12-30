@@ -19,10 +19,8 @@ require_once(__DIR__ . '/../../../config.php');
 require_once(__DIR__ . '/../../../includes/functions.php');
 require_once(__DIR__ . '/../../../includes/live_checkout.php');
 
-// 订单号和金额只能来自服务端锁定的订单
-$order = live_checkout_load('wechat_official');
-$orderId = $order['order_id'];
-$payAmount = $order['amount'];
+// 微信授权可能中断。先检查订单归属和有效期，不标记为已发起支付。
+$order = live_checkout_load('wechat_official', dispatch: false);
 $orderName = '邀请码购买';
 
 // 验证必需的配置（使用微信公众号支付配置）
@@ -50,9 +48,12 @@ $wxPay = new WxpayService(
 );
 
 $openId = $wxPay->GetOpenid();      //获取openid
-if (!$openId) live_checkout_return($orderId);
+if (!$openId) live_checkout_return($order['order_id']);
 
-//②、统一下单
+// 授权期间可能已过期或被核销。下单前重新锁定并记录发起状态。
+$order = live_checkout_load('wechat_official');
+$orderId = $order['order_id'];
+$payAmount = $order['amount'];
 $wxPay->setOutTradeNo($orderId);
 $wxPay->setTotalFee($payAmount);
 $wxPay->setOpenid($openId);

@@ -135,8 +135,8 @@ function live_payment_query_result(array $order, array $response): array
             }
             return ['status' => 'paid', 'proof' => [
                 'provider' => 'alipay', 'app_id' => ALIPAY_APP_ID, 'merchant_id' => env('ALIPAY_SELLER_ID'),
-                'currency' => 'CNY', 'order_id' => $order['order_id'], 'trade_id' => $response['trade_no'],
-                'cents' => $cents, 'method' => null,
+                'currency' => 'CNY', 'paid_at' => live_payment_paid_at($response['send_pay_date'] ?? null, 'alipay'),
+                'order_id' => $order['order_id'], 'trade_id' => $response['trade_no'], 'cents' => $cents, 'method' => null,
             ]];
         }
         $closed = $state === 'TRADE_CLOSED' && empty($response['send_pay_date']) && empty($response['fund_bill_list'])

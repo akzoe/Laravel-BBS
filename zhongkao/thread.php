@@ -121,7 +121,7 @@ require_once __DIR__ . '/includes/thread-controller.php';
                         </div>
                         
                         <!-- Hidden Content: Bootstrap Alert -->
-                        <?php if (!empty($thread['hidden_content'])): ?>
+                        <?php if (($thread['hidden_content'] ?? '') !== ''): ?>
                             <?php if ($is_logged_in && $has_replied): ?>
                                 <div class="alert alert-info" role="alert">
                                     <h6 class="alert-heading">

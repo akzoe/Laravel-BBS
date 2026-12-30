@@ -8,7 +8,7 @@ require_once __DIR__ . '/refund-state.php';
 
 const SUPPORT_STATES = [
     'open' => '待核实', 'manual' => '人工跟进', 'pending' => '退款中', 'unknown' => '退款待确认',
-    'success' => '退款成功', 'failure' => '退款失败', 'recovered' => '已取回原码', 'closed' => '已结案',
+    'success' => '退款成功', 'failure' => '退款失败', 'recovered' => '已取码', 'closed' => '已结案',
 ];
 
 function support_ticket_list(PDO $db, int $page): array
@@ -50,10 +50,13 @@ function support_actions(array $ticket): array
     if ($ticket['order_id'] !== null) {
         return $actions;
     }
+    if ($ticket['topic'] === 'other' && $ticket['claimed_order'] !== '') {
+        $actions['void_uncreated'] = '渠道已确认未建单，核销过期订单';
+    }
     if ($ticket['topic'] === 'recover') {
-        $actions['recover'] = '核验后取回原码';
+        $actions['recover'] = '核验后取码';
     } elseif ($ticket['topic'] === 'refund') {
-        $actions['start'] = '核验后冻结原码，准备全额退款';
+        $actions['start'] = '核验后冻结邀请码，准备全额退款';
     }
     return $actions;
 }
@@ -73,7 +76,7 @@ function support_verify_payment(array $order, array $ticket, array $form): strin
     $provider = $local ? 'local' : $order['provider'];
     if ($form['provider'] !== $provider || $order['amount'] !== $form['amount'] || $order['amount'] === '0.00'
         || !preg_match('/\A[0-9]{1,8}\.[0-9]{2}\z/', $order['amount'])
-        || !$order['paid_at'] || $order['amount'] !== $order['code_amount']) {
+        || !$order['paid_at'] || ($order['code_status'] !== null && $order['amount'] !== $order['code_amount'])) {
         throw new DomainException('请核实收款渠道、实付金额、付款时间和原码金额。');
     }
     if ($local) {
@@ -126,14 +129,14 @@ enum SupportPaymentTransition: string
 function support_transition(array $order, string $action): SupportPaymentTransition
 {
     if ($order['status'] === 'paid' && in_array($action, ['recover', 'start'], true)) {
-        if ($order['code_status'] === 'used' || $order['used_by'] !== null || $order['used_at'] !== null) {
+        if ($order['code_status'] === 'used' || $order['used_by'] !== null || isset($order['recipient_user_id']) || $order['used_at'] !== null) {
             return SupportPaymentTransition::Manual;
         }
         if ($order['code_status'] === 'active') {
             return $action === 'recover' ? SupportPaymentTransition::Recovered : SupportPaymentTransition::Pending;
         }
     } elseif ($order['status'] === 'refund_pending' && $order['code_status'] === 'refund_hold'
-        && $order['used_by'] === null && $order['used_at'] === null) {
+        && $order['used_by'] === null && !isset($order['recipient_user_id']) && $order['used_at'] === null) {
         return match ($action) {
             'unknown' => SupportPaymentTransition::Unknown,
             'success' => SupportPaymentTransition::Success,
@@ -165,22 +168,68 @@ function support_verified_order(array $ticket, array $form): string
     return $id;
 }
 
+// Only after independent merchant confirmation. A timeout or a single
+// not-found response is not proof that an outstanding payment cannot settle.
+function support_void_uncreated(PDO $db, array &$ticket, array $form): void
+{
+    $id = support_verified_order($ticket, $form);
+    if (($form['verified_uncreated'] ?? '') !== '1' || ($form['trade_id'] ?? '') !== '') {
+        throw new DomainException('须取得渠道确认未建单且不可能继续扣款的记录。');
+    }
+    $query = $db->prepare("SELECT p.order_id, p.payment_type, p.amount FROM payment_orders p
+        JOIN live_payment_receipts r ON r.order_id = p.order_id
+        LEFT JOIN invite_codes i ON i.order_id = p.order_id
+        WHERE p.order_id = ? AND p.status = 'pending' AND p.paid_at IS NULL AND i.id IS NULL
+          AND r.provider IS NULL AND r.trade_id IS NULL AND r.paid_at IS NULL
+          AND p.created_at + INTERVAL 5 MINUTE <= UTC_TIMESTAMP() FOR UPDATE");
+    $query->execute([$id]);
+    $order = $query->fetch();
+    if (!$order || $order['order_id'] !== $id || $order['amount'] !== $form['amount']
+        || !in_array($form['provider'], ['alipay', 'wechat'], true)
+        || !str_starts_with($order['payment_type'], $form['provider'] . '_')) {
+        throw new DomainException('订单不符合核销条件，请人工查账。');
+    }
+    $db->prepare("UPDATE payment_orders SET status = 'cancelled' WHERE order_id = ? AND status = 'pending'")
+        ->execute([$id]);
+    $ticket['order_id'] = $id;
+    $ticket['provider'] = $form['provider'];
+    $ticket['amount'] = $order['amount'];
+}
+
 function support_payment_action(PDO $db, array &$ticket, array $form): array
 {
     $action = $form['action'];
     $id = support_verified_order($ticket, $form);
     $query = $db->prepare('SELECT p.order_id, p.payment_type, p.status, p.amount, p.paid_at,
             r.provider, r.trade_id, r.paid_at AS receipt_paid_at, l.order_id AS local_receipt, i.id AS code_id, i.status AS code_status,
-            i.used_by, i.used_at, i.amount AS code_amount
+            i.used_by, i.recipient_user_id, i.used_at, i.amount AS code_amount
         FROM payment_orders p LEFT JOIN live_payment_receipts r ON r.order_id = p.order_id
         LEFT JOIN local_checkout_receipts l ON l.order_id = p.order_id
-        JOIN invite_codes i ON i.order_id = p.order_id WHERE p.order_id = ? FOR UPDATE');
+        LEFT JOIN invite_codes i ON i.order_id = p.order_id WHERE p.order_id = ? FOR UPDATE');
     $query->execute([$id]);
     $order = $query->fetch();
     if (!$order || $order['order_id'] !== $id) {
         throw new DomainException('本站未查到对应订单和原码，请人工核对交付记录。');
     }
     $provider = support_verify_payment($order, $ticket, $form);
+    $replacement = $order['code_id'] === null;
+    if ($replacement) {
+        if ($provider === 'local' || $order['status'] !== 'paid' || !in_array($action, ['recover', 'start'], true)
+            || ($form['verified_undelivered'] ?? '') !== '1') {
+            throw new DomainException('缺少原码。须核实未交付、未使用并留存凭据，情况不明请转人工跟进。');
+        }
+        $prior = $db->prepare('SELECT 1 FROM support_tickets WHERE order_id = ? LIMIT 1 FOR UPDATE');
+        $prior->execute([$id]);
+        if ($prior->fetchColumn()) {
+            throw new DomainException('原单已有售后记录，请先人工核对历史交付和退款情况。');
+        }
+        // The locked order and unique invite_codes.order_id serialize this with buyer redelivery.
+        $db->prepare("INSERT INTO invite_codes (code, order_id, amount, status, created_at)
+                      VALUES (?, ?, ?, 'active', UTC_TIMESTAMP())")
+            ->execute([strtoupper(bin2hex(random_bytes(12))), $id, $order['amount']]);
+        $order['code_id'] = (int) $db->lastInsertId();
+        $order['code_status'] = 'active';
+    }
     $transition = support_transition($order, $action);
     $ticket['order_id'] = $id;
     $ticket['provider'] = $provider;
@@ -202,7 +251,10 @@ function support_payment_action(PDO $db, array &$ticket, array $form): array
         $released = $query->fetchColumn();
     }
     $message = ($provider === 'local' ? '【模拟演练，无真实资金往来】' : '') . $transition->message();
-    return [$transition->value, $message, $released];
+    if ($replacement) {
+        $message = $action === 'recover' ? '核验通过，请通过已核验的联系方式向客服领取补发码。' : '补发码已冻结，等待渠道退款结果。';
+    }
+    return [$transition->value, $message, $released, $replacement ? 'replace_' . $action : $action];
 }
 
 function support_handle(PDO $db, string $number, array $form): ?string
@@ -218,7 +270,12 @@ function support_handle(PDO $db, string $number, array $form): ?string
         }
         $operator = support_ref($form['operator_ref'] ?? '', 64);
         $evidence = support_ref($form['evidence_ref'] ?? '');
-        if (in_array($action, ['reply', 'close'], true)) {
+        if ($action === 'void_uncreated') {
+            support_void_uncreated($db, $ticket, $form);
+            $state = 'closed';
+            $message = '渠道已确认未建单，过期订单已取消，可重新购买。';
+            $released = null;
+        } elseif (in_array($action, ['reply', 'close'], true)) {
             $state = $action === 'close' ? 'closed' : 'manual';
             $reply = trim($form['reply'] ?? '');
             if (!preg_match('/\A.{1,500}\z/us', $reply)) {
@@ -227,7 +284,7 @@ function support_handle(PDO $db, string $number, array $form): ?string
             $message = ($action === 'close' ? '已结案。' : '客服跟进中。') . $reply;
             $released = null;
         } else {
-            [$state, $message, $released] = support_payment_action($db, $ticket, $form);
+            [$state, $message, $released, $action] = support_payment_action($db, $ticket, $form);
         }
         $db->prepare('UPDATE support_tickets SET status = ?, revision = revision + 1, updated_at = UTC_TIMESTAMP(),
                 order_id = ?, provider = ?, trade_id = ?, amount = ?, refund_ref = ?, result_ref = ? WHERE id = ?')

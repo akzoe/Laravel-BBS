@@ -53,12 +53,14 @@ expect_migration($inviteShapes === [
     'invite_codes_used_by_status' => ['used_by', 'status'],
 ], '010 invite read indexes');
 $inviteReadMigration = '010_invite_code_read_indexes';
-$db->prepare('DELETE FROM schema_migrations WHERE version IN (?, ?)')
-    ->execute(['009_support_claimed_order', $inviteReadMigration]);
+$later = array_slice(array_keys($scripts), 10);
+expect_migration($db->query('SELECT recipient_user_id FROM invite_codes WHERE code = \'used\'')->fetchColumn() === null,
+    'Legacy invite incorrectly attributed');
+$db->exec("DELETE FROM schema_migrations WHERE version >= '009'");
 $state = migration_inspect($db, $scripts);
-expect_migration($state['record_only'] === ['009_support_claimed_order', $inviteReadMigration],
+expect_migration($state['record_only'] === ['009_support_claimed_order', $inviteReadMigration, ...$later],
     'Completed indexes were not detected');
-expect_migration(apply_schema_migrations($db) === ['009_support_claimed_order', $inviteReadMigration],
+expect_migration(apply_schema_migrations($db) === ['009_support_claimed_order', $inviteReadMigration, ...$later],
     'Index ledger recovery');
 expect_migration($db->query('SELECT status FROM invite_codes ORDER BY id')->fetchAll(PDO::FETCH_COLUMN) === ['active','used','refund_hold'], 'Code states changed');
 expect_migration((int)$db->query('SELECT reply_count FROM threads')->fetchColumn() === 1, 'Public reply count');
@@ -66,8 +68,7 @@ expect_migration((int)$db->query("SELECT value FROM forum_sequences WHERE name='
 $replyGate = '008_reply_count_verify';
 $claimedIndex = '009_support_claimed_order';
 $db->exec('UPDATE threads SET reply_count = 9 WHERE id = 1');
-$db->prepare('DELETE FROM schema_migrations WHERE version IN (?, ?, ?)')
-    ->execute([$replyGate, $claimedIndex, $inviteReadMigration]);
+$db->exec("DELETE FROM schema_migrations WHERE version >= '008'");
 $rejected = false;
 try {
     apply_schema_migrations($db);
@@ -84,14 +85,14 @@ $recorded->execute([$inviteReadMigration]);
 expect_migration((int)$recorded->fetchColumn() === 0, 'Failed verification recorded the invite migration');
 expect_migration((int)$db->query('SELECT reply_count FROM threads')->fetchColumn() === 9, 'Failed verification modified the drifted count');
 $db->exec("UPDATE threads SET reply_count = (SELECT COUNT(*) FROM replies WHERE thread_id = 1 AND status = 'normal') WHERE id = 1");
-expect_migration(apply_schema_migrations($db) === [$replyGate, $claimedIndex, $inviteReadMigration],
+expect_migration(apply_schema_migrations($db) === [$replyGate, $claimedIndex, $inviteReadMigration, ...$later],
     'Failed to resume reply count verification');
 expect_migration((int)$db->query('SELECT reply_count FROM threads')->fetchColumn() === 1, 'Repaired reply count changed');
 $db->exec('ALTER TABLE invite_codes DROP INDEX invite_codes_used_at_status');
-$db->prepare('DELETE FROM schema_migrations WHERE version = ?')->execute([$inviteReadMigration]);
+$db->exec("DELETE FROM schema_migrations WHERE version >= '010'");
 $state = migration_inspect($db, $scripts);
-expect_migration($state['record_only'] === [], '010 partial invite indexes should not be record-only');
-expect_migration(apply_schema_migrations($db) === [$inviteReadMigration], '010 partial resume');
+expect_migration($state['record_only'] === $later, '010 partial invite indexes should not be record-only');
+expect_migration(apply_schema_migrations($db) === [$inviteReadMigration, ...$later], '010 partial resume');
 $usedAtIndex = array_column($db->query(
     "SHOW INDEX FROM invite_codes WHERE Key_name = 'invite_codes_used_at_status'"
 )->fetchAll(PDO::FETCH_ASSOC), 'Column_name');
