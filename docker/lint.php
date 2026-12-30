@@ -146,11 +146,14 @@ function check_fixed_site_startup(string $root, array &$violations): void
 PATH=/dev/null
 fail_target=$1
 set -- up
+uname() { echo Linux; }
 dirname() { printf '%s\n' "${1%/*}"; }
 docker() {
     while [ "$#" -gt 0 ]; do
         case "$1" in
             config|up) return 0 ;;
+            pull) [ "$*" = 'pull --policy missing db' ]; return ;;
+            build) [ "$*" = 'build web' ]; return ;;
             exec) break ;;
         esac
         shift
@@ -333,7 +336,7 @@ function lint_docker_context(string $root, array &$violations): void
         }
         foreach (preg_split('/\n/', $source) as $index => $line) {
             if (preg_match('/\bdocker\s+compose\b/', $line) && !str_contains($line, 'desktop-linux')) {
-                report($violations, 'docker-context', 'docker/' . basename($path), $index + 1, 'docker compose 命令必须显式使用 --context desktop-linux');
+                report($violations, 'docker-context', 'docker/' . basename($path), $index + 1, 'docker compose 命令必须显式指定本机 --context（Linux: default，Docker Desktop: desktop-linux）');
             }
         }
     }

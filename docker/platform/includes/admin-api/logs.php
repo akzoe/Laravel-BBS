@@ -9,7 +9,7 @@ function platform_admin_log_ops(string $operation, PDO $db, string $site): void
     if (in_array($operation, ['listOperationLogs', 'getOperationLog', 'listModerationLogs', 'getModerationLog', 'downloadLogs'], true)) {
         if ($operation === 'listOperationLogs') {
             [$page, $per_page, $offset] = platform_api_page();
-            $action = platform_api_log_filter('action');
+            $action = platform_api_log_filter('action', operation_log: true);
             $target_type = platform_api_log_filter('target_type');
             $user_id = platform_api_optional_id('user_id');
             $date_from = platform_api_date('date_from');
@@ -143,7 +143,7 @@ function platform_admin_log_ops(string $operation, PDO $db, string $site): void
                 throw new InvalidArgumentException();
             }
             [$page, $per_page, $offset] = platform_api_export_page();
-            $action = platform_api_log_filter('action');
+            $action = platform_api_log_filter('action', operation_log: $log_type === 'operation');
             $date_from = platform_api_date('date_from');
             $date_to = platform_api_date('date_to');
             if ($log_type === 'operation') {

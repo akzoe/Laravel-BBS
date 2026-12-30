@@ -347,8 +347,8 @@ function platform_admin_thread_write_ops(string $operation, PDO $db, string $sit
             }
             platform_api_ensure_thread($db, $id);
             $thread = $operation === 'approveThread'
-                ? platform_moderate_thread($db, $id, 'normal', 'approve_thread')
-                : platform_moderate_thread($db, $id, 'rejected', 'reject_thread', $input['reason'] ?? '未通过审核，请核对发帖规则。');
+                ? platform_moderate_thread($db, $id, 'normal', 'approve_thread', '', $site)
+                : platform_moderate_thread($db, $id, 'rejected', 'reject_thread', $input['reason'] ?? '未通过审核，请核对发帖规则。', $site);
             platform_api_response(200, ['site' => $site, 'thread' => $thread]);
         }
 

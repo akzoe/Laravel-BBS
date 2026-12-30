@@ -5,7 +5,10 @@ import subprocess
 import yaml
 
 root = Path(__file__).resolve().parents[1]
-paths = yaml.safe_load((root / "Docs/knowledge.openapi.yaml").read_text(encoding="utf-8"))["paths"]
+# Pure-Python PyYAML installations do not ship the optional LibYAML bindings.
+safe_loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+spec = (root / "Docs/knowledge.openapi.yaml").read_text(encoding="utf-8")
+paths = yaml.load(spec, Loader=safe_loader)["paths"]
 # These routes are registered by the authenticated HTTP entry points, outside the shared router.
 bootstrap = {"/api/v1/session", "/api/v1/sites", "/{site}/api/v1/admin/session"}
 expected = set()

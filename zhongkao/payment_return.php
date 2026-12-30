@@ -88,7 +88,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <?php elseif ($state['status'] === 'refunded'): ?>
             <p>本单已退款，原码已作废。</p>
         <?php else: ?>
-            <p>请稍后再查原订单，或联系人工客服核对付款记录，不要重复付款。</p>
+            <p>请稍后再查原订单，不要重复付款。一直待核对时，请在售后选择“支付问题、投诉或其他”并填写订单号，由客服核对渠道记录。</p>
         <?php endif; ?>
     <?php endif; ?>
     <?php if ($state || $error !== ''): ?>

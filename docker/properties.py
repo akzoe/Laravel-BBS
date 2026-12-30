@@ -25,12 +25,23 @@ cases = {
     'check-deployment.php': '457d009 465184a 196c874 deployment',
     'lint.php': '5e31eee c0ede89 465184a 427fbd2 e876b61 startup',
 }
-parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('selector', nargs='?', choices=sorted({key for keys in cases.values() for key in keys.split()}))
-args = parser.parse_args()
-for path, keys in cases.items():
-    if args.selector and args.selector not in keys.split():
-        continue
-    print(path, keys, flush=True)
-    interpreter = ['php'] if path.endswith('.php') else ['python3', '-B']
-    subprocess.run([*interpreter, str(here / path)], cwd=here.parent, check=True)
+
+
+def validate_cases():
+    missing = {name for name in cases if not (here / name).is_file()}
+    unmapped = {p.name for p in here.glob('check-properties-*') if p.suffix in {'.php', '.py'}} - cases.keys()
+    if missing or unmapped or not cases or not all(keys.split() for keys in cases.values()):
+        raise SystemExit(f'Invalid property registry: missing={sorted(missing)}, unmapped={sorted(unmapped)}')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('selector', nargs='?', choices=sorted({key for keys in cases.values() for key in keys.split()}))
+    args = parser.parse_args()
+    validate_cases()
+    for path, keys in cases.items():
+        if args.selector and args.selector not in keys.split():
+            continue
+        print(path, keys, flush=True)
+        interpreter = ['php'] if path.endswith('.php') else ['python3', '-B']
+        subprocess.run([*interpreter, str(here / path)], cwd=here.parent, check=True)

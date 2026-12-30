@@ -3,16 +3,19 @@ set -eu
 cd "$(dirname "$0")/.."
 mode=api
 rounds=2
-if [ "$#" -eq 2 ] && [ "$1" = --fleet ] && { [ "$2" = 10 ] || [ "$2" = 100 ]; }; then
+only_round=''
+if [ "$#" -eq 2 ] && [ "$1" = --api-round ] && { [ "$2" = 1 ] || [ "$2" = 2 ]; }; then
+    only_round=$2
+elif [ "$#" -eq 2 ] && [ "$1" = --fleet ] && { [ "$2" = 10 ] || [ "$2" = 100 ]; }; then
     mode=fleet
     rounds=1
     size=$2
 elif [ "$#" -eq 1 ] && [ "$1" = --candidate ]; then
     mode=candidate
     rounds=1
-    export FORUM_LIVE_METHODS='' FORUM_PUBLIC_ORIGIN=http://127.0.0.1:18280
+    export FORUM_LIVE_METHODS='' FORUM_PUBLIC_ORIGIN=http://127.0.0.1:18480
 elif [ "$#" -ne 0 ]; then
-    printf 'Usage: docker/test-admin-isolated [--fleet 10|100 | --candidate]\n' >&2
+    printf 'Usage: docker/test-admin-isolated [--api-round 1|2 | --fleet 10|100 | --candidate]\n' >&2
     exit 2
 fi
 case "$(uname -s)" in
@@ -33,7 +36,7 @@ case "${FORUM_TEST_MYSQL:-5.7.44}" in
     8.4) mysql_image=mysql:8.4; mysql_platform=linux/arm64 ;;
     *) exit 2 ;;
 esac
-unset DOCKER_HOST DOCKER_CONTEXT COMPOSE_PROJECT_NAME ADMIN_API_TEST_ORDER_ID ADMIN_API_TEST_SUCCESS_ORDER_ID ADMIN_API_TEST_RECOVER_ORDER_ID
+unset DOCKER_HOST DOCKER_CONTEXT COMPOSE_PROJECT_NAME COMPOSE_ENV_FILES ADMIN_API_TEST_ORDER_ID ADMIN_API_TEST_SUCCESS_ORDER_ID ADMIN_API_TEST_RECOVER_ORDER_ID
 
 isolated_compose() {
     if [ "$mode" = candidate ]; then
@@ -76,6 +79,10 @@ fleet_http() {
 cleanup() {
     status=$?
     trap - EXIT INT TERM
+    # On a failed build or interrupt, finish the pull before removing its inputs.
+    if [ -n "$pull_pid" ]; then
+        wait "$pull_pid" || :
+    fi
     if [ -n "$project" ]; then
         isolated_compose down --volumes --rmi local --timeout 10 || status=1
     fi
@@ -86,6 +93,7 @@ cleanup() {
 mkdir -p tmp
 work=$(mktemp -d tmp/forum-api.XXXXXXXX)
 project=''
+pull_pid=''
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
@@ -104,6 +112,11 @@ services:
     command: [mysqld, --event-scheduler=ON, --innodb-use-native-aio=0]
     volumes: [/var/lib/mysql]
     environment: {MYSQL_INITDB_SKIP_TZINFO: '1'}
+    # Fresh databases on hosted runners often need more than six seconds.
+    # The first successful SQL probe restores the usual three-second interval.
+    healthcheck:
+      start_period: 12s
+      start_interval: 250ms
   photography-db: *database
   site-pool: *database
   fleet:
@@ -148,12 +161,21 @@ EOF
 round=0
 while [ "$round" -lt "$rounds" ]; do
     round=$((round+1))
+    if [ -n "$only_round" ] && [ "$round" != "$only_round" ]; then
+        continue
+    fi
     project="forum-$mode-$(python3 -I -B -c 'import secrets; print(secrets.token_hex(8))')"
     printf 'Suite %s/%s (%s)\n' "$round" "$rounds" "$project"
     printf 'services: {}\n' > "$work/inputs.yaml"
     isolated_compose --profile fleet config --format json | python3 -I -B docker/test-inputs.py "$project" "$work"
-    isolated_compose pull --policy missing db
+    # The PHP build and the MySQL image pull have no shared output.
+    isolated_compose pull --policy missing db &
+    pull_pid=$!
     isolated_compose build web
+    pull_status=0
+    wait "$pull_pid" || pull_status=$?
+    pull_pid=''
+    [ "$pull_status" -eq 0 ] || exit "$pull_status"
     isolated_compose run --rm -T --no-deps inputs < "$work/inputs.tar"
     if [ "$mysql_platform" = linux/amd64 ] && [ "$context" != default ] && [ "$(uname -m)" = arm64 ]; then
         start_databases

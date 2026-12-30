@@ -64,6 +64,25 @@ function live_payment_wechat_request(string $order_id, string $price, string $ex
     return $fields;
 }
 
+// Only use a provider payment timestamp from the verified payload. Missing or
+// malformed times must be reconciled, never booked at notification time.
+function live_payment_paid_at(mixed $value, string $provider): string
+{
+    $format = $provider === 'wechat' ? DateTimeInterface::RFC3339 : 'Y-m-d H:i:s';
+    if (!is_string($value) || strlen($value) > 25 || str_contains($value, "\0")) {
+        throw new RuntimeException('Missing payment time');
+    }
+    if ($provider === 'wechat' && str_ends_with($value, 'Z')) {
+        $value = substr($value, 0, -1) . '+00:00';
+    }
+    $time = DateTimeImmutable::createFromFormat('!' . $format, $value, new DateTimeZone('Asia/Shanghai'));
+    if (!$time || $time->format($format) !== $value || abs($time->getOffset()) > 14 * 3600
+        || $time->getTimestamp() < 0 || $time->getTimestamp() > time() + 300) {
+        throw new RuntimeException('Invalid payment time');
+    }
+    return $time->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+}
+
 function live_payment_deadline(string $utc, string $provider): string
 {
     $time = new DateTimeImmutable($utc, new DateTimeZone('UTC'));
@@ -151,6 +170,7 @@ function live_payment_alipay(string $body): array
     }
     $cents = live_payment_cents($fields['total_amount']);
     return ['provider' => 'alipay', 'app_id' => $fields['app_id'], 'merchant_id' => $fields['seller_id'], 'currency' => 'CNY',
+        'paid_at' => live_payment_paid_at($fields['gmt_payment'] ?? null, 'alipay'),
         'order_id' => $fields['out_trade_no'], 'trade_id' => $fields['trade_no'], 'cents' => $cents, 'method' => null];
 }
 
@@ -227,6 +247,7 @@ function live_payment_wechat_transaction(array $transaction): array
         throw new RuntimeException('Invalid payment trade type');
     }
     return ['provider' => 'wechat', 'app_id' => $transaction['appid'], 'merchant_id' => $transaction['mchid'], 'currency' => 'CNY',
+        'paid_at' => live_payment_paid_at($transaction['success_time'] ?? null, 'wechat'),
         'order_id' => $transaction['out_trade_no'], 'trade_id' => $transaction['transaction_id'], 'cents' => $transaction['amount']['total'], 'method' => $methods[$trade_type]];
 }
 

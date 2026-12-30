@@ -138,11 +138,14 @@ function platform_api_date(string $name): ?string
     return $value;
 }
 
-function platform_api_log_filter(string $name): ?string
+function platform_api_log_filter(string $name, bool $operation_log = false): ?string
 {
     $value = platform_api_query_string($name);
     if ($value === null) {
         return null;
+    }
+    if ($operation_log && $name === 'action' && in_array($value, ['batchApproveThreads', 'batchDeleteThreads'], true)) {
+        return $value;
     }
     if (!preg_match('/\A[a-z_]{1,40}\z/', $value)) {
         throw new InvalidArgumentException();

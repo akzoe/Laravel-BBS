@@ -16,10 +16,42 @@ permissions:
   contents: read
 
 jobs:
+  boost:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      XDEBUG_MODE: 'off'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Check Laravel development dependencies and Boost stdio
+        run: |
+          composer --working-dir=laravel validate --strict
+          composer --working-dir=laravel install --no-interaction --no-plugins --no-scripts --prefer-dist
+          composer --working-dir=laravel check-platform-reqs
+          python3 docker/check-boost-mcp.py --require-dev
+
   forum:
+    # Keep one stable check for branch rules, even when a dependency fails or skips.
+    if: always()
+    needs: [offline, isolated]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require all forum checks
+        run: |
+          test "${{ needs.offline.result }}" = success
+          test "${{ needs.isolated.result }}" = success
+
+  offline:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
+      TASKLESS_TELEMETRY_DISABLED: '1'
       # The Markdown subclass regression test exceeds Xdebug's 256-frame limit.
       XDEBUG_MODE: 'off'
     steps:
@@ -33,6 +65,7 @@ jobs:
           node-version: '24'
       - name: Verify static rules and scan forum code
         run: |
+          test -s .taskless/rules/sg/no-forum-var-dump/no-forum-var-dump.yml
           ./.taskless/bin/cli.mjs verify .taskless/rules/sg
           ./.taskless/bin/cli.mjs check --local
       - uses: actions/setup-python@v7
@@ -42,5 +75,30 @@ jobs:
         run: python3 -m pip install PyYAML==6.0.3
       - name: Test offline checks against altered inputs
         run: python3 docker/test-guidance.py
-      - name: Run offline and isolated checks
-        run: docker/verify ${{ github.event_name == 'workflow_dispatch' && 'release' || 'ci' }}
+      - name: Run offline checks
+        run: docker/verify offline
+
+  isolated:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [api-1, api-2, candidate, fleet-10]
+    env:
+      XDEBUG_MODE: 'off'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Laravel dependencies
+        run: composer --working-dir=laravel install --no-dev --no-interaction --no-plugins --no-scripts --prefer-dist
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Run isolated checks
+        run: docker/verify isolated "${{ matrix.suite }}"
+      # The larger rehearsal follows the 10-site check and reuses its image layers.
+      - name: Exercise 100 sites
+        if: github.event_name == 'workflow_dispatch' && matrix.suite == 'fleet-10'
+        run: docker/verify isolated fleet-100

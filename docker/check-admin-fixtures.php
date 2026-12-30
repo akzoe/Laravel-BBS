@@ -90,6 +90,10 @@ if ($stage === 'legacy') {
     $upgraded = apply_schema_migrations($db);
     check_fixture(($upgraded[0] ?? null) === '005_invite_status_active' && $upgraded === array_slice($fresh, 4), '新旧站迁移版本不匹配');
     check_fixture(apply_schema_migrations($db) === [] && apply_schema_migrations($photo) === [], '迁移重复执行');
+    check_fixture($db->query("SELECT recipient_user_id FROM invite_codes WHERE code='APIREADCODE1'")->fetchColumn() === null,
+        '迁移不能按旧用户名推断账号');
+    // This fixture's original registration identity is known independently of the username.
+    $db->exec("UPDATE invite_codes SET recipient_user_id=1101 WHERE code='APIREADCODE1'");
     $password = $db->query("SELECT password FROM users WHERE id=101 AND username='api_reader' AND status='active'")->fetchColumn();
     check_fixture(is_string($password) && forumPasswordVerify($memberPassword, $password, $key) && !forumPasswordVerify($memberPassword . "x", $password, $key), '升级后旧会员口令校验失败');
     $db->exec("INSERT INTO count_cache (cache_key, table_name, count_value) VALUES ('api-a', 'threads', 3), ('api-b', 'replies', 2)");

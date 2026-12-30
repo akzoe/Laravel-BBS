@@ -150,8 +150,7 @@ function inviteUsageStatistics(?PDO $db, array $range): array {
         COUNT(CASE WHEN c.order_id IS NULL AND c.amount = 0 THEN 1 END) AS free_codes_used,
         COUNT(DISTINCT u.id) AS identified_users,
         COUNT(CASE WHEN u.id IS NULL THEN 1 END) AS unidentified_codes
-        FROM invite_codes c LEFT JOIN users u ON u.username = c.used_by
-            AND c.used_by NOT REGEXP '^[0-9a-fA-F]{32}$'
+        FROM invite_codes c LEFT JOIN users u ON u.user_id = c.recipient_user_id
         WHERE c.status = 'used'" . $where, $params);
     return [
         'used_codes' => $row === null ? null : (int)$row['used_codes'],

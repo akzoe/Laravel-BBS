@@ -127,6 +127,7 @@ function inviteFixture(): InviteQueryProbe
         amount DECIMAL(10, 2) NOT NULL DEFAULT 0,
         status TEXT NOT NULL DEFAULT "active",
         used_by TEXT,
+        recipient_user_id INTEGER,
         used_at DATETIME,
         created_at DATETIME NOT NULL
     )');
@@ -156,6 +157,7 @@ function inviteFixture(): InviteQueryProbe
     foreach ($rows as $row) {
         $insert->execute($row);
     }
+    $db->exec('UPDATE invite_codes SET recipient_user_id = 1 WHERE id IN (5,6)');
     return $db;
 }
 
@@ -187,9 +189,9 @@ foreach ($cases as $input) {
     $candidateStats = getInviteStats($db, $candidateWhere);
     $referenceStatsStatement = $db->prepare(
         "SELECT COUNT(*) AS total,
-            COUNT(CASE WHEN status = 'active' AND used_by IS NULL AND used_at IS NULL THEN 1 END) AS unused,
+            COUNT(CASE WHEN status = 'active' AND used_by IS NULL AND recipient_user_id IS NULL AND used_at IS NULL THEN 1 END) AS unused,
             COUNT(CASE WHEN status = 'used' THEN 1 END) AS used,
-            COUNT(DISTINCT CASE WHEN status = 'used' THEN used_by END) AS unique_users
+            COUNT(DISTINCT CASE WHEN status = 'used' THEN recipient_user_id END) AS unique_users
          FROM invite_codes WHERE " . $referenceWhere['where']
     );
     $referenceStatsStatement->execute($referenceWhere['params']);

@@ -49,66 +49,68 @@ switch ($action) {
         }
         break;
 
+    case 'get_thread_data':
     case 'update_thread':
         $id = filter_var($_POST['id'] ?? 0, FILTER_VALIDATE_INT);
-        if (!$id) jsonResponse(false, '无效的帖子ID');
-        
-        $title = trim($_POST['title'] ?? '');
-        $content = trim($_POST['content'] ?? '');
-        $hidden_content = trim($_POST['hidden_content'] ?? '');
-        $category_id = filter_var($_POST['category_id'] ?? 0, FILTER_VALIDATE_INT);
-        
-        if (empty($title)) jsonResponse(false, '标题不能为空');
-        if (empty($content)) jsonResponse(false, '内容不能为空');
-        if ($category_id <= 0) jsonResponse(false, '请选择栏目');
-        
-        try {
-            // 只保存Markdown，不再保存HTML（HTML在显示时动态渲染）
-            $sql = "UPDATE threads SET title = ?, content = ?, category_id = ?";
-            $params = [$title, $content, $category_id];
-            
-            // 处理隐藏内容
-            if (!empty($hidden_content)) {
-                    $sql .= ", hidden_content = ?";
-                    $params[] = $hidden_content;
-            } else {
-                $sql .= ", hidden_content = NULL";
+        if ($id < 1) jsonResponse(false, '无效的帖子ID');
+
+        $readEdit = static function (bool $lock) use ($pdo, $id): ?array {
+            $stmt = $pdo->prepare("SELECT id, title, category_id, content, hidden_content, status, updated_at
+                FROM threads WHERE id = ? AND status <> 'deleted'" . ($lock ? ' FOR UPDATE' : ''));
+            $stmt->execute([$id]);
+            $thread = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!$thread) return null;
+
+            // updated_at 只有秒级精度，同一秒内的修改也要识别。
+            $thread['version'] = hash('sha256', serialize($thread));
+            $thread['hidden_content'] ??= '';
+            unset($thread['status'], $thread['updated_at']);
+            return $thread;
+        };
+
+        if ($action === 'get_thread_data') {
+            try {
+                $thread = $readEdit(false);
+            } catch (PDOException $e) {
+                writeLog('获取帖子数据失败', 'error', ['error' => $e->getMessage()]);
+                jsonResponse(false, '获取数据失败');
             }
-            
-            $sql .= " WHERE id = ?";
-            $params[] = $id;
-            
-            $stmt = $pdo->prepare($sql);
-            $stmt->execute($params);
-            logAdminAction('update_thread', 'thread', $id, ['title' => $title, 'has_hidden' => !empty($hidden_content)]);
-            jsonResponse(true, '帖子已更新');
-        } catch (Exception $e) {
+            if (!$thread) jsonResponse(false, '帖子不存在或已删除。');
+            jsonResponse(true, '数据获取成功', $thread);
+        }
+
+        $version = $_POST['version'] ?? null;
+        if (!is_string($version) || $version === '') {
+            jsonResponse(false, '缺少帖子版本，未保存。请先复制草稿，再重新打开帖子核对。');
+        }
+        $title = is_string($_POST['title'] ?? null) ? trim($_POST['title']) : '';
+        $content = is_string($_POST['content'] ?? null) ? trim($_POST['content']) : '';
+        $category_id = filter_var($_POST['category_id'] ?? 0, FILTER_VALIDATE_INT);
+        if ($title === '') jsonResponse(false, '标题不能为空');
+        if ($content === '') jsonResponse(false, '内容不能为空');
+        if ($category_id <= 0) jsonResponse(false, '请选择栏目');
+        if (!is_string($_POST['hidden_content'] ?? null)) jsonResponse(false, '请核对隐藏内容。');
+        $hidden_content = trim($_POST['hidden_content']);
+
+        try {
+            $pdo->beginTransaction();
+            $current = $readEdit(true);
+            if (!$current || !hash_equals($current['version'], $version)) {
+                throw new DomainException('帖子已变更或已删除，未保存。请先复制草稿，再重新打开帖子核对。');
+            }
+            $stmt = $pdo->prepare('UPDATE threads SET title = ?, content = ?, category_id = ?, hidden_content = ? WHERE id = ?');
+            $stmt->execute([$title, $content, $category_id, $hidden_content !== '' ? $hidden_content : null, $id]);
+            if (!logAdminAction('update_thread', 'thread', $id, ['title' => $title, 'has_hidden' => $hidden_content !== ''])) {
+                throw new RuntimeException('无法记录编辑操作。');
+            }
+            $pdo->commit();
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            if ($e instanceof DomainException) jsonResponse(false, $e->getMessage());
             writeLog('更新帖子失败', 'error', ['error' => $e->getMessage()]);
             jsonResponse(false, '更新失败');
         }
-        break;
-    
-    case 'get_thread_data':
-        $id = filter_var($_POST['id'] ?? 0, FILTER_VALIDATE_INT);
-        if (!$id) jsonResponse(false, '无效的帖子ID');
-        
-        try {
-            $stmt = $pdo->prepare("SELECT content, hidden_content FROM threads WHERE id = ?");
-            $stmt->execute([$id]);
-            $thread = $stmt->fetch(PDO::FETCH_ASSOC);
-            
-            if ($thread) {
-                jsonResponse(true, '数据获取成功', [
-                    'content' => $thread['content'] ?? '',
-                    'hidden_content' => $thread['hidden_content'] ?? '',
-                ]);
-            } else {
-                jsonResponse(false, '帖子不存在');
-            }
-        } catch (PDOException $e) {
-            writeLog('获取帖子数据失败', 'error', ['error' => $e->getMessage()]);
-            jsonResponse(false, '获取数据失败');
-        }
+        jsonResponse(true, '帖子已更新');
         break;
     
     default:

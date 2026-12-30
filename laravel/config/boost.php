@@ -18,7 +18,7 @@ require_once dirname(__DIR__) . '/boost-tools/ProjectRoutes.php';
 $databaseConfig = getenv('FORUM_BOOST_DB_CONFIG');
 if (!is_string($databaseConfig) || $databaseConfig === '') {
     $home = getenv('HOME');
-    $databaseConfig = (is_string($home) && $home !== '' ? $home : '') . '/.config/forum-boost/database.php';
+    $databaseConfig = (is_string($home) && $home !== '' ? $home : '') . '/.config/laravel-bbs/boost/database.php';
 }
 $databaseTools = is_file($databaseConfig)
     ? []

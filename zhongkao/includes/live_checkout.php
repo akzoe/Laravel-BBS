@@ -127,6 +127,7 @@ function live_checkout_create(PDO $db, string $method, string $receipt_digest, s
         if ($price !== $confirmed_price) {
             throw new LiveCheckoutPriceChanged();
         }
+        live_checkout_expire_local($db, $receipt_digest);
         $stmt = $db->prepare("SELECT o.order_id, r.receipt_digest
                               FROM live_payment_receipts r JOIN payment_orders o ON o.order_id = r.order_id
                               WHERE r.purchase_id = ? OR (r.receipt_digest = UNHEX(?) AND o.status = 'pending')
@@ -145,9 +146,9 @@ function live_checkout_create(PDO $db, string $method, string $receipt_digest, s
         $stmt = $db->prepare('INSERT INTO payment_orders (order_id, payment_type, device_type, amount, status, created_at)
                               VALUES (?, ?, ?, ?, ?, UTC_TIMESTAMP())');
         $stmt->execute([$order_id, $method, $device, $price, 'pending']);
-        $stmt = $db->prepare('INSERT INTO live_payment_receipts (purchase_id, order_id, receipt_digest, created_at)
-                              VALUES (?, ?, UNHEX(?), UTC_TIMESTAMP())');
-        $stmt->execute([$purchase_id, $order_id, $receipt_digest]);
+        $stmt = $db->prepare('INSERT INTO live_payment_receipts (purchase_id, order_id, receipt_digest, created_at, dispatch_state)
+                              VALUES (?, ?, UNHEX(?), UTC_TIMESTAMP(), ?)');
+        $stmt->execute([$purchase_id, $order_id, $receipt_digest, 'local']);
         $db->commit();
         return $order_id;
     } catch (Throwable $error) {
@@ -169,7 +170,7 @@ function live_checkout_return(string $order_id): never
     exit;
 }
 
-function live_checkout_load(string $method): array
+function live_checkout_load(string $method, bool $dispatch = true): array
 {
     live_checkout_require_secure();
     header('Cache-Control: no-store');
@@ -186,20 +187,62 @@ function live_checkout_load(string $method): array
     if (!$db) {
         live_checkout_fail(503, '订单服务暂时不可用。');
     }
-    $stmt = $db->prepare("SELECT o.amount, o.status, o.payment_type, o.created_at + INTERVAL 5 MINUTE AS expires_at,
-                                 UTC_TIMESTAMP() AS now_utc, r.receipt_digest
-                          FROM live_payment_receipts r JOIN payment_orders o ON o.order_id = r.order_id
-                          WHERE o.order_id = ?");
-    $stmt->execute([$order_id]);
-    $order = $stmt->fetch();
-    if (!$order || $order['payment_type'] !== $method
-        || !hash_equals(hex2bin($digest), $order['receipt_digest'])) {
+    try {
+        $order = live_checkout_dispatch($db, $order_id, $digest, $method, $dispatch);
+    } catch (DomainException $error) {
         live_checkout_fail(403, '订单不存在或不属于当前浏览器。');
     }
-    if ($order['status'] !== 'pending' || $order['now_utc'] >= $order['expires_at'] || !live_checkout_valid_method($method)) {
-        live_checkout_return($order_id);
+    return $order ?? live_checkout_return($order_id);
+}
+
+// Commit before any SDK can submit the order. A crash after this point leaves
+// payment uncertain, as does a legacy receipt without a dispatch marker.
+function live_checkout_dispatch(PDO $db, string $order_id, string $digest, string $method, bool $dispatch = true): ?array
+{
+    $db->beginTransaction();
+    try {
+        $stmt = $db->prepare("SELECT o.amount, o.status, o.payment_type, o.created_at + INTERVAL 5 MINUTE AS expires_at,
+                                     UTC_TIMESTAMP() AS now_utc, r.dispatch_state
+                              FROM live_payment_receipts r JOIN payment_orders o ON o.order_id = r.order_id
+                              WHERE o.order_id = ? AND r.receipt_digest = UNHEX(?) FOR UPDATE");
+        $stmt->execute([$order_id, $digest]);
+        $order = $stmt->fetch();
+        if (!$order || $order['payment_type'] !== $method) {
+            throw new DomainException('订单不存在或不属于当前浏览器。');
+        }
+        $result = null;
+        if ($order['status'] === 'pending' && $order['now_utc'] < $order['expires_at'] && live_checkout_valid_method($method)) {
+            if ($dispatch && $order['dispatch_state'] === 'local') {
+                $db->prepare("UPDATE live_payment_receipts SET dispatch_state = 'started' WHERE order_id = ?")
+                    ->execute([$order_id]);
+            }
+            $result = ['order_id' => $order_id, 'amount' => live_checkout_amount($order['amount']), 'expires_at' => $order['expires_at']];
+        }
+        $db->commit();
+        return $result;
+    } catch (Throwable $error) {
+        live_checkout_error($db);
+        throw $error;
     }
-    return ['order_id' => $order_id, 'amount' => live_checkout_amount($order['amount']), 'expires_at' => $order['expires_at']];
+}
+
+// Lock the same rows as dispatch and settlement before deciding an expired
+// checkout is safe to release. Never infer non-payment from a failed query.
+function live_checkout_expire_local(PDO $db, string $digest): void
+{
+    if (!$db->inTransaction()) {
+        throw new LogicException('Checkout expiry requires an order lock');
+    }
+    $query = $db->prepare("SELECT o.order_id FROM live_payment_receipts r JOIN payment_orders o ON o.order_id = r.order_id
+        LEFT JOIN invite_codes i ON i.order_id = o.order_id
+        WHERE i.id IS NULL AND r.receipt_digest = UNHEX(?) AND r.dispatch_state = 'local' AND o.status = 'pending'
+          AND r.provider IS NULL AND r.trade_id IS NULL AND r.paid_at IS NULL AND o.paid_at IS NULL
+          AND o.created_at + INTERVAL 5 MINUTE <= UTC_TIMESTAMP() FOR UPDATE");
+    $query->execute([$digest]);
+    foreach ($query->fetchAll(PDO::FETCH_COLUMN) as $id) {
+        $db->prepare("UPDATE payment_orders SET status = 'cancelled' WHERE order_id = ? AND status = 'pending'")
+            ->execute([$id]);
+    }
 }
 
 function live_checkout_code(PDO $db): string
@@ -287,18 +330,21 @@ function live_checkout_validate(PDO $db, array $order, array $proof): void
 
 function live_checkout_finish(PDO $db, array $order, array $proof): void
 {
+    if (!isset($proof['paid_at'])) {
+        throw new RuntimeException('Missing payment time');
+    }
     $stmt = $db->prepare('INSERT INTO invite_codes (code, order_id, amount, status, created_at)
                           VALUES (?, ?, ?, ?, UTC_TIMESTAMP())');
     $stmt->execute([live_checkout_code($db), $proof['order_id'], $order['amount'], 'active']);
-    $stmt = $db->prepare("UPDATE live_payment_receipts SET provider = ?, trade_id = ?, paid_at = UTC_TIMESTAMP()
+    $stmt = $db->prepare("UPDATE live_payment_receipts SET provider = ?, trade_id = ?, paid_at = ?
                           WHERE purchase_id = ? AND provider IS NULL");
-    $stmt->execute([$proof['provider'], $proof['trade_id'], $order['purchase_id']]);
+    $stmt->execute([$proof['provider'], $proof['trade_id'], $proof['paid_at'], $order['purchase_id']]);
     if ($stmt->rowCount() !== 1) {
         throw new RuntimeException('Payment receipt is already recorded');
     }
-    $stmt = $db->prepare("UPDATE payment_orders SET status = 'paid', paid_at = UTC_TIMESTAMP()
+    $stmt = $db->prepare("UPDATE payment_orders SET status = 'paid', paid_at = ?
                           WHERE order_id = ? AND status = 'pending'");
-    $stmt->execute([$proof['order_id']]);
+    $stmt->execute([$proof['paid_at'], $proof['order_id']]);
     if ($stmt->rowCount() !== 1) {
         throw new RuntimeException('Payment order cannot finish');
     }
@@ -386,6 +432,9 @@ function live_checkout_redeliver(PDO $db, string $order_id): void
         if (!$order || $order['status'] !== 'paid' || !$order['verified']) {
             throw new DomainException('付款凭据待核对，请联系人工客服。');
         }
+        if ($order['invite_status'] === 'inconsistent') {
+            throw new DomainException('已有售后或领用记录，请联系人工客服核对交付情况。');
+        }
         if ($order['invite_status'] === null) {
             $stmt = $db->prepare("INSERT INTO invite_codes (code, order_id, amount, status, created_at)
                                   VALUES (?, ?, ?, 'active', UTC_TIMESTAMP())");
@@ -407,7 +456,7 @@ function live_checkout_buyer_state(array $order): array
         && live_checkout_cents($order['amount']) > 0;
 
     $invite_status = $order['invite_status'];
-    if ($invite_status === 'active' && (isset($order['used_by']) || isset($order['used_at']))) {
+    if ($invite_status === 'active' && (isset($order['used_by']) || isset($order['recipient_user_id']) || isset($order['used_at']))) {
         $invite_status = 'inconsistent';
     }
     $code = null;
@@ -426,7 +475,7 @@ function live_checkout_buyer_orders(PDO $db, string $receipt_digest, ?string $or
 {
     $sql = "SELECT o.order_id, o.status, o.amount, o.payment_type, o.paid_at, UTC_TIMESTAMP() AS now_utc,
                    o.created_at + INTERVAL 5 MINUTE AS expires_at, r.provider, r.trade_id,
-                   r.paid_at AS receipt_paid_at, d.code, d.status AS invite_status, d.used_by, d.used_at
+                   r.paid_at AS receipt_paid_at, r.dispatch_state, d.code, d.status AS invite_status, d.used_by, d.recipient_user_id, d.used_at
             FROM live_payment_receipts r JOIN payment_orders o ON o.order_id = r.order_id
             LEFT JOIN invite_codes d ON d.order_id = o.order_id
             WHERE r.receipt_digest = UNHEX(?)";
@@ -437,7 +486,27 @@ function live_checkout_buyer_orders(PDO $db, string $receipt_digest, ?string $or
     }
     $stmt = $db->prepare($sql . ' ORDER BY o.id DESC' . ($lock ? ' FOR UPDATE' : ''));
     $stmt->execute($params);
-    return array_map('live_checkout_buyer_state', $stmt->fetchAll(PDO::FETCH_ASSOC));
+    $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($rows as $row) {
+        if (!$lock && $row['status'] === 'pending' && $row['dispatch_state'] === 'local' && $row['now_utc'] >= $row['expires_at']) {
+            live_checkout_transaction('expire', fn (PDO $db) => live_checkout_expire_local($db, $receipt_digest), $db);
+            $stmt->execute($params);
+            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            break;
+        }
+    }
+    // Missing rows after staff delivery or a refund are not proof of non-delivery.
+    // Recheck under the order lock on POST, even when the page previously offered redelivery.
+    foreach ($rows as $index => $row) {
+        if ($row['status'] === 'paid' && $row['invite_status'] === null) {
+            $prior ??= $db->prepare('SELECT 1 FROM support_tickets WHERE order_id = ? LIMIT 1' . ($lock ? ' LOCK IN SHARE MODE' : ''));
+            $prior->execute([$row['order_id']]);
+            if ($prior->fetchColumn()) {
+                $rows[$index]['invite_status'] = 'inconsistent';
+            }
+        }
+    }
+    return array_map('live_checkout_buyer_state', $rows);
 }
 
 function live_checkout_status(string $order_id): ?array

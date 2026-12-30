@@ -2,12 +2,20 @@
 set -eu
 cd "$(dirname "$0")/.."
 
+case "$(uname -s)" in
+    Darwin) context=desktop-linux ;;
+    Linux) context=default ;;
+    *) printf '需要 macOS 或 Linux。\n' >&2; exit 2 ;;
+esac
+unset DOCKER_HOST DOCKER_CONTEXT COMPOSE_PROJECT_NAME COMPOSE_ENV_FILES
+
 compose() {
-    docker --context desktop-linux compose -f compose.yaml -f compose.platform.yaml -f compose.sites.yaml "$@"
+    COMPOSE_DISABLE_ENV_FILE=1 docker --context "$context" compose -p laravel-bbs-local \
+        -f compose.yaml -f compose.platform.yaml -f compose.sites.yaml "$@"
 }
 
 usage() {
-    printf '%s\n' '用法：docker/forum-local up | migrate [--status|--apply|--refresh-logins] [站点...] | migrate --backup|--restore|--verify 站点 标签 | seed-posts [站点] | seed-pilots | status | down | admin-password | channel 站点 订单号 paid|unpaid|unknown [UTC付款时间]' >&2
+    printf '%s\n' '用法：docker/forum-local config | up | migrate [--status|--apply|--refresh-logins] [站点...] | migrate --backup|--restore|--verify 站点 标签 | seed-posts [站点] | seed-pilots | status | down | admin-password | channel 站点 订单号 paid|unpaid|unknown [UTC付款时间]' >&2
     exit 2
 }
 
@@ -16,7 +24,7 @@ fixed_site_php() {
     shift
     case "$site" in
         zhongkao) compose exec -T web sh -ec 'export DB_PASS="$(cat /keys/db-pass)"; exec php "$@"' sh "$@" ;;
-        sheying) compose exec -T web sh -ec 'export SITE_URL=http://127.0.0.1:18180/sheying DB_HOST=photography-db DB_NAME=forum_photography DB_USER=photography_app DB_PASS="$(cat /photography-keys/db-pass)"; exec php "$@"' sh "$@" ;;
+        sheying) compose exec -T web sh -ec 'export SITE_URL="$FORUM_PUBLIC_ORIGIN/sheying" DB_HOST=photography-db DB_NAME=forum_photography DB_USER=photography_app DB_PASS="$(cat /photography-keys/db-pass)"; exec php "$@"' sh "$@" ;;
         *) usage ;;
     esac
 }
@@ -29,9 +37,12 @@ migrate_site() {
 }
 
 case "${1:-}" in
+    config) compose config --quiet ;;
     up)
         compose config --quiet
-        compose up -d --build --wait
+        compose pull --policy missing db
+        compose build web
+        compose up -d --no-build --wait --wait-timeout 240
         migrate_site zhongkao
         migrate_site sheying
         for db in db photography-db; do

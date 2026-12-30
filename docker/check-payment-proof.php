@@ -74,28 +74,28 @@ define('ALIPAY_PUBLIC_KEY', openssl_pkey_get_details($ali)['key']);
 $GLOBALS['test_payment_settings'] = ['ALIPAY_SELLER_ID' => 'test-ali-seller', 'WECHAT_PLATFORM_KEY_ID' => 'test-key',
     'WECHAT_PLATFORM_PUBLIC_KEY' => openssl_pkey_get_details($wx)['key'], 'WECHAT_API_V3_KEY' => random_bytes(32)];
 $time = time();
-$alipay = ['app_id' => ALIPAY_APP_ID, 'seller_id' => env('ALIPAY_SELLER_ID'), 'trade_status' => 'TRADE_SUCCESS',
+$alipay = ['gmt_payment' => '2026-01-02 07:59:59', 'app_id' => ALIPAY_APP_ID, 'seller_id' => env('ALIPAY_SELLER_ID'), 'trade_status' => 'TRADE_SUCCESS',
     'notify_type' => 'trade_status_sync', 'notify_time' => (new DateTimeImmutable('@' . $time))->setTimezone(new DateTimeZone('Asia/Shanghai'))->format('Y-m-d H:i:s'),
     'out_trade_no' => 'test-order', 'trade_no' => 'ali-receipt', 'total_amount' => '2.01'];
 $form = 'application/x-www-form-urlencoded; charset=utf-8';
 $body = proof_test_alipay($alipay, $ali);
 $proof = live_payment_proof($body, [], $form);
-proof_check($proof === ['provider' => 'alipay', 'app_id' => ALIPAY_APP_ID, 'merchant_id' => env('ALIPAY_SELLER_ID'), 'currency' => 'CNY',
+proof_check($proof === ['provider' => 'alipay', 'app_id' => ALIPAY_APP_ID, 'merchant_id' => env('ALIPAY_SELLER_ID'), 'currency' => 'CNY', 'paid_at' => '2026-01-01 23:59:59',
     'order_id' => 'test-order', 'trade_id' => 'ali-receipt', 'cents' => 201, 'method' => null], '支付宝有效凭证不匹配');
-foreach (['seller_id' => 'other', 'trade_status' => 'WAIT_BUYER_PAY', 'app_id' => 'other', 'total_amount' => '2.001', 'trans_currency' => 'USD'] as $field => $value) {
+foreach (['gmt_payment' => 'invalid', 'seller_id' => 'other', 'trade_status' => 'WAIT_BUYER_PAY', 'app_id' => 'other', 'total_amount' => '2.001', 'trans_currency' => 'USD'] as $field => $value) {
     proof_reject(fn () => live_payment_proof(proof_test_alipay([$field => $value] + $alipay, $ali), [], $form), '未拒绝支付宝字段 ' . $field);
 }
 proof_reject(fn () => live_payment_proof($body . '&seller_id=other', [], $form), '未拒绝重复字段');
 proof_reject(fn () => live_payment_proof(proof_test_alipay($alipay, $wx), [], $form), '未拒绝错误的支付宝签名');
-$transaction = ['appid' => WECHAT_APP_ID, 'mchid' => WECHAT_MCH_ID, 'trade_state' => 'SUCCESS', 'trade_type' => 'NATIVE',
+$transaction = ['success_time' => '2026-01-02T07:59:59+08:00', 'appid' => WECHAT_APP_ID, 'mchid' => WECHAT_MCH_ID, 'trade_state' => 'SUCCESS', 'trade_type' => 'NATIVE',
     'out_trade_no' => 'test-order', 'transaction_id' => 'wx-receipt', 'amount' => ['total' => 201, 'currency' => 'CNY']];
 $key = env('WECHAT_API_V3_KEY');
 foreach (['NATIVE' => 'wechat_pc', 'JSAPI' => 'wechat_official'] as $type => $method) {
     $proof = live_payment_proof(...proof_test_wechat(['trade_type' => $type] + $transaction, $wx, $key, $time));
-    proof_check($proof === ['provider' => 'wechat', 'app_id' => WECHAT_APP_ID, 'merchant_id' => WECHAT_MCH_ID, 'currency' => 'CNY',
+    proof_check($proof === ['provider' => 'wechat', 'app_id' => WECHAT_APP_ID, 'merchant_id' => WECHAT_MCH_ID, 'currency' => 'CNY', 'paid_at' => '2026-01-01 23:59:59',
         'order_id' => 'test-order', 'trade_id' => 'wx-receipt', 'cents' => 201, 'method' => $method], '微信有效凭证不匹配');
 }
-foreach (['mchid' => 'other', 'trade_state' => 'NOTPAY', 'amount' => ['total' => 201, 'currency' => 'USD']] as $field => $value) {
+foreach (['success_time' => 'invalid', 'mchid' => 'other', 'trade_state' => 'NOTPAY', 'amount' => ['total' => 201, 'currency' => 'USD']] as $field => $value) {
     proof_reject(fn () => live_payment_proof(...proof_test_wechat([$field => $value] + $transaction, $wx, $key, $time)), '未拒绝微信字段 ' . $field);
 }
 proof_reject(fn () => live_payment_proof(...proof_test_wechat($transaction, $ali, $key, $time)), '未拒绝错误的微信签名');

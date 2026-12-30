@@ -32,6 +32,32 @@ function platform_db(stdClass $site): PDO
     return new OverviewFakePdo($site->database);
 }
 
+// Exercise the actual joins, including same names and IDs in separate schemas.
+$ledger = new PDO('sqlite::memory:');
+$sitesForUsage = ['a' => 'site' . str_repeat('a', 24), 'b' => 'site' . str_repeat('b', 24)];
+foreach (['main', ...array_values($sitesForUsage)] as $schema) {
+    if ($schema !== 'main') $ledger->exec("ATTACH ':memory:' AS `$schema`");
+    $ledger->exec("CREATE TABLE `$schema`.payment_orders(status, amount);
+        CREATE TABLE `$schema`.threads(status); CREATE TABLE `$schema`.replies(status);
+        CREATE TABLE `$schema`.site_settings(setting_key, setting_value);
+        CREATE TABLE `$schema`.users(id INTEGER PRIMARY KEY, user_id, username);
+        CREATE TABLE `$schema`.invite_codes(order_id, amount, status, used_by, recipient_user_id);
+        INSERT INTO `$schema`.users VALUES (1, 1001, 'alice');
+        INSERT INTO `$schema`.invite_codes VALUES (NULL,0,'used','alice',1001),
+            (NULL,0,'used','alice',NULL), ('old',1,'used','0123456789abcdef0123456789abcdef',NULL)");
+    if ($schema !== $sitesForUsage['b']) {
+        $ledger->exec("UPDATE `$schema`.users SET username='renamed' WHERE id=1;
+            INSERT INTO `$schema`.users VALUES (2,1002,'alice');
+            INSERT INTO `$schema`.invite_codes VALUES (NULL,0,'used','alice',1002)");
+    }
+}
+$single = platform_activity_summary($ledger);
+$multi = platform_overview_batch_chunk($sitesForUsage, $ledger);
+overview_check($single['recipients'] === 2 && $single['unidentified'] === 2
+    && $multi['a']['summary']['recipients'] === 2 && $multi['a']['summary']['unidentified'] === 2
+    && $multi['b']['summary']['recipients'] === 1 && $multi['b']['summary']['unidentified'] === 2,
+    'rename, name reuse, ambiguous history or site attribution');
+
 final class OverviewFakeState
 {
     public static array $databases = [];

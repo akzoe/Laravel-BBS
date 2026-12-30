@@ -296,9 +296,17 @@ class ProjectRoutes extends Tool
      */
     private function matches(array $entry, string $filter): bool
     {
-        $haystack = strtolower(json_encode($entry, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '');
-
-        return str_contains($haystack, strtolower($filter));
+        foreach (['method', 'uri', 'pattern', 'target', 'source'] as $field) {
+            if (isset($entry[$field]) && stripos($entry[$field], $filter) !== false) {
+                return true;
+            }
+        }
+        foreach ($entry['conditions'] ?? [] as $condition) {
+            if ($this->matches($condition, $filter)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

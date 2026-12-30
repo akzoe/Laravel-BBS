@@ -10,6 +10,8 @@ import subprocess
 import sys
 from typing import Optional
 
+from properties import validate_cases
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -28,6 +30,7 @@ class Result:
 
 
 def offline_jobs():
+    validate_cases()
     jobs = [
         Job(("sh", "-c", "sh docker/verify syntax >/dev/null")),
         Job(("php", "docker/lint.php")),
@@ -35,7 +38,8 @@ def offline_jobs():
     jobs.extend(
         Job(("php", path.relative_to(ROOT).as_posix()), path.relative_to(ROOT).as_posix())
         for path in sorted((ROOT / "docker").glob("check-*.php"))
-        if path.name not in {"check-admin-fixtures.php", "check-design.php"}
+        # The lint job already runs check-payment-proof.php in a separate PHP process.
+        if path.name not in {"check-admin-fixtures.php", "check-design.php", "check-payment-proof.php"}
     )
     jobs.extend(
         Job(("python3", "-B", path.relative_to(ROOT).as_posix()))
