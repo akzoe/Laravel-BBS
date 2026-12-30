@@ -341,7 +341,9 @@ function generateCSRFToken() {
         session_start();
     }
     
-    if (!isset($_SESSION['csrf_token'])) {
+    // 与 verifyCSRFToken 的默认有效期一致；打开新表单不延长已有令牌的有效期。
+    if (!is_string($_SESSION['csrf_token'] ?? null) || $_SESSION['csrf_token'] === ''
+        || !is_int($_SESSION['csrf_token_time'] ?? null) || time() - $_SESSION['csrf_token_time'] > 3600) {
         $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
         $_SESSION['csrf_token_time'] = time();
     }

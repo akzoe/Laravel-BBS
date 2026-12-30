@@ -73,7 +73,7 @@ switch ($action) {
                 jsonResponse(false, '只能删除未使用的邀请码');
             }
 
-            $stmt = $pdo->prepare("DELETE FROM invite_codes WHERE id = ? AND status = 'active' AND order_id IS NULL AND used_by IS NULL AND used_at IS NULL");
+            $stmt = $pdo->prepare("DELETE FROM invite_codes WHERE id = ? AND status = 'active' AND order_id IS NULL AND used_by IS NULL AND recipient_user_id IS NULL AND used_at IS NULL");
             $stmt->execute([$id]);
 
             if ($stmt->rowCount() > 0) {
@@ -114,7 +114,7 @@ switch ($action) {
 
             $placeholders = implode(',', array_fill(0, count($valid_ids), '?'));
             $stmt = $pdo->prepare(
-                "SELECT id FROM invite_codes WHERE id IN ($placeholders) AND status = 'active' AND order_id IS NULL AND used_by IS NULL AND used_at IS NULL ORDER BY id FOR UPDATE"
+                "SELECT id FROM invite_codes WHERE id IN ($placeholders) AND status = 'active' AND order_id IS NULL AND used_by IS NULL AND recipient_user_id IS NULL AND used_at IS NULL ORDER BY id FOR UPDATE"
             );
             $stmt->execute($valid_ids);
             $invites_to_delete = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -128,7 +128,7 @@ switch ($action) {
             $delete_ids = array_column($invites_to_delete, 'id');
             $delete_placeholders = implode(',', array_fill(0, count($delete_ids), '?'));
             $stmt = $pdo->prepare(
-                "DELETE FROM invite_codes WHERE id IN ($delete_placeholders) AND status = 'active' AND order_id IS NULL AND used_by IS NULL AND used_at IS NULL"
+                "DELETE FROM invite_codes WHERE id IN ($delete_placeholders) AND status = 'active' AND order_id IS NULL AND used_by IS NULL AND recipient_user_id IS NULL AND used_at IS NULL"
             );
             $stmt->execute($delete_ids);
             $deleted_count = $stmt->rowCount();

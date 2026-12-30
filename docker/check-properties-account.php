@@ -35,6 +35,22 @@ try {
     require "$site/includes/auth_session.php";
     require "$site/includes/user_registration.php";
 
+    $token = generateCSRFToken();
+    $_SESSION['csrf_token_time'] = $issued = time() - 60;
+    accountCheck(generateCSRFToken() === $token && $_SESSION['csrf_token_time'] === $issued
+        && verifyCSRFToken($token), 'active forms share their original token and expiry');
+    foreach (['expired', 'missing'] as $state) {
+        if ($state === 'expired') $_SESSION['csrf_token_time'] = time() - 3601;
+        else unset($_SESSION['csrf_token_time']);
+        $field = getCSRFTokenField();
+        $fresh = $_SESSION['csrf_token'];
+        accountCheck($fresh !== $token && str_contains($field, 'value="' . $fresh . '"')
+            && !verifyCSRFToken($token) && verifyCSRFToken($fresh), "new form after $state timestamp");
+        $token = $fresh;
+    }
+    $_SESSION['csrf_token_time'] = time() - 3601;
+    accountCheck(!verifyCSRFToken($token) && verifyCSRFToken(generateCSRFToken()), 'expired submission and retry');
+
     $db = new class('sqlite::memory:') extends PDO {
         public function prepare(string $query, array $options = []): PDOStatement|false
         {

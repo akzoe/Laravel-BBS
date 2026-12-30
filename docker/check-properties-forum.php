@@ -19,6 +19,8 @@ final class ForumDatabase extends PDO
     private function sqliteSql(string $query): string
     {
         ++$this->statements;
+        // SQLite aggregate expressions have no integer affinity for PDO's string-bound review ID.
+        $query = str_replace("AND action = 'rejected') = ?", "AND action = 'rejected') = CAST(? AS INTEGER)", $query);
         return str_replace([' FOR UPDATE', 'ON DUPLICATE KEY UPDATE', 'DATE_SUB(NOW(), INTERVAL 14 DAY)', 'NOW()', 'LEFT(t.content, 200)'],
             ['', 'ON CONFLICT(user_id) DO UPDATE SET', "datetime('now', '-14 days')", 'CURRENT_TIMESTAMP', 'substr(t.content, 1, 200)'], $query);
     }
@@ -39,6 +41,7 @@ function getCurrentUser(): array { return $GLOBALS['actor']; }
 function isLoggedIn(): bool { return true; }
 function verifyCSRFToken(string $token): bool { return $token === 'fixture'; }
 function validateCSRFToken(): bool { return verifyCSRFToken($_POST['csrf_token']); }
+function getCSRFTokenField(): string { return '<input name="csrf_token" value="fixture">'; }
 function writeLog(...$args): void {}
 function logAdminAction(...$args): void {}
 function redirect(string $url): never { throw new RuntimeException($url, 302); }
@@ -215,8 +218,11 @@ foreach ([1,2] as $tid) foreach ([1,2,3,4] as $rid) foreach (['edit_reply','dele
     }
     checkState($db->query("SELECT reply_count FROM threads WHERE id=$tid")->fetchColumn() === 2 - (int)$deleted, "recount $case");
 }
-$db->exec("UPDATE threads SET status='normal', reply_count=2 WHERE id=2;
-    UPDATE replies SET status='normal' WHERE thread_id=2");
+$db->exec("UPDATE threads SET status='normal', reply_count=1 WHERE id=2;
+    UPDATE replies SET status='normal' WHERE id=2;
+    UPDATE replies SET status='deleted' WHERE id=4;
+    INSERT INTO replies(thread_id,user_id,status) VALUES (2,1,'reviewing'),(2,1,'rejected')");
+$replyStates = $db->query('SELECT id,status FROM replies WHERE thread_id=2 ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR);
 $threadDeleted = false;
 try {
     $_GET = ['id' => 2];
@@ -225,11 +231,67 @@ try {
 } catch (RuntimeException $redirected) {
     $threadDeleted = $redirected->getCode() === 302;
 }
-checkState($threadDeleted
-    && $db->query('SELECT status, reply_count FROM threads WHERE id=2')->fetch(PDO::FETCH_NUM) === ['deleted', 0]
-    && (int)$db->query("SELECT COUNT(*) FROM replies WHERE thread_id=2 AND status='deleted'")->fetchColumn() === 2
-    && (int)$db->query("SELECT COUNT(*) FROM replies WHERE thread_id=2 AND status='normal'")->fetchColumn() === 0,
-    'thread controller delete resets count and deletes replies together');
+checkState($threadDeleted, 'detail page redirects after soft delete');
+foreach (['deleted', 'normal'] as $expectedStatus) {
+    if ($expectedStatus === 'normal') adminChangeContentStatus($db, 'thread', 'restore_thread', 3, ['id' => 2]);
+    checkState($db->query('SELECT status, reply_count FROM threads WHERE id=2')->fetch(PDO::FETCH_NUM) === [$expectedStatus, 1]
+        && $db->query('SELECT id,status FROM replies WHERE thread_id=2 ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR) === $replyStates,
+        "detail delete and restore preserve all reply states and count: $expectedStatus");
+}
+
+$actor = ['id' => 1, 'username' => 'author', 'role' => 'user', 'avatar_url' => null];
+$_GET = ['id' => 2];
+$beforeReplies = $db->query('SELECT * FROM replies ORDER BY id')->fetchAll();
+foreach ([['fixture', '<b> </b>'], ['expired', '0'], ['expired', "草稿 & \n</textarea><script>alert(1)</script>"], ['fixture', []]] as [$token, $draftText]) {
+    $_POST = ['reply' => '1', 'csrf_token' => $token, 'content' => $draftText];
+    require __DIR__ . '/../zhongkao/includes/thread-controller.php';
+    ob_start();
+    require __DIR__ . '/../zhongkao/includes/viewthread-fastpost.php';
+    $form = ob_get_clean();
+    checkState($reply_error !== '' && str_contains($form, 'required>' . safeOutput(is_string($draftText) ? $draftText : '') . '</textarea>')
+        && substr_count($form, '</textarea>') === 1 && str_contains($form, 'name="csrf_token" value="fixture"'),
+        'failed replies keep only an escaped string draft and allow retry');
+}
+$db->exec('UPDATE threads SET is_locked=1 WHERE id=2');
+$_POST = ['reply' => '1', 'csrf_token' => 'fixture', 'content' => '草稿</textarea>'];
+require __DIR__ . '/../zhongkao/includes/thread-controller.php';
+ob_start();
+require __DIR__ . '/../zhongkao/includes/viewthread-fastpost.php';
+$lockedForm = ob_get_clean();
+checkState($reply_error !== '' && !str_contains($lockedForm, '<form') && str_contains($lockedForm, 'readonly')
+    && str_contains($lockedForm, safeOutput($_POST['content'])), 'locked thread keeps a copyable escaped draft');
+$db->exec('UPDATE threads SET is_locked=0 WHERE id=2');
+foreach (['', " \t", '<b></b>', '<i> </i>', "\u{3000}"] as $emptyReply) {
+    checkState(!addReply(2, 1, $emptyReply)['success'], 'reject empty reply at shared write boundary');
+}
+$actor = ['id' => 3, 'role' => 'admin', 'username' => 'admin'];
+$_POST = ['admin_action' => 'edit_reply', 'reply_id' => 2, 'csrf_token' => 'fixture', 'content' => '<b></b>'];
+require __DIR__ . '/../zhongkao/includes/thread-controller.php';
+checkState($reply_error !== '' && !$reply_success && !hasUserReplied(1, 2)
+    && $db->query('SELECT * FROM replies ORDER BY id')->fetchAll() === $beforeReplies
+    && $db->query('SELECT reply_count FROM threads WHERE id=2')->fetchColumn() === 1,
+    'empty reply creation and edit do not write, increment or unlock');
+$actor = ['id' => 1, 'username' => 'author', 'role' => 'user', 'avatar_url' => null];
+$_POST = ['reply' => '1', 'csrf_token' => 'fixture', 'content' => '0'];
+$sent = false;
+try {
+    require __DIR__ . '/../zhongkao/includes/thread-controller.php';
+} catch (RuntimeException $e) {
+    if ($e->getCode() !== 302) throw $e;
+    $sent = true;
+}
+checkState($sent && hasUserReplied(1, 2) && $db->query('SELECT reply_count FROM threads WHERE id=2')->fetchColumn() === 2
+    && $db->query("SELECT content FROM replies WHERE user_id=1 AND thread_id=2 AND status='normal'")->fetchAll(PDO::FETCH_COLUMN) === ['0'],
+    'retrying with a fresh token stores a zero reply exactly once');
+$db->exec("UPDATE threads SET hidden_content='0' WHERE id=2");
+$_SERVER['REQUEST_METHOD'] = 'GET';
+$_GET = ['id' => 2, 'reply' => 'success'];
+$_POST = [];
+require __DIR__ . '/../zhongkao/includes/thread-controller.php';
+checkState(str_contains($reply_success, '隐藏内容'), 'zero hidden content gets an unlock notice');
+$_SERVER['REQUEST_METHOD'] = 'POST';
+$actor = ['id' => 3, 'role' => 'admin', 'username' => 'admin'];
+
 $db->exec("UPDATE threads SET status='normal', is_locked=0 WHERE id=1;
     UPDATE replies SET status='normal' WHERE thread_id=1");
 recountThreadReplies($db, 1);
@@ -268,6 +330,43 @@ foreach ([1, 7, 20, 50] as $size) {
             && array_column($data['replies'], 'id') === $ids, "reply position target=$target size=$size");
     }
 }
+$actor = ['id' => 1, 'role' => 'user'];
+$_GET = [];
+$_SERVER['REQUEST_URI'] = '/trial/post.html';
+$public = "<https://example.test/O'Connor> <https://example.test/x?one=1&two=2>";
+$hidden = '<anonymous@example.test> <mailto:second@example.test>';
+foreach (['create', 'resubmit'] as $mode) {
+    $_POST = ['submit_thread' => '1', 'csrf_token' => 'fixture', 'category_id' => '1', 'title' => '自动链接',
+        'content' => $public, 'hidden_content' => $hidden];
+    if ($mode === 'resubmit') {
+        $db->exec("UPDATE threads SET status='rejected' WHERE id=$linkId;
+            INSERT INTO moderation_logs(content_type,content_id,action) VALUES('thread',$linkId,'rejected')");
+        $_POST += ['resubmit_id' => (string)$linkId, 'review_id' => $db->lastInsertId()];
+    }
+    $sent = false;
+    try {
+        require __DIR__ . '/../zhongkao/includes/post-controller.php';
+    } catch (RuntimeException $e) {
+        if ($e->getCode() !== 302) throw $e;
+        $sent = true;
+    }
+    if ($mode === 'create') $linkId = (int)$db->query('SELECT MAX(id) FROM threads')->fetchColumn();
+    $saved = getThreadDetail($linkId, $actor, false);
+    checkState($sent && $saved['status'] === 'reviewing' && $saved['content'] === $public && $saved['hidden_content'] === $hidden,
+        "$mode preserves public and hidden Markdown links");
+    $html = renderMarkdown($saved['content']) . renderMarkdown($saved['hidden_content']);
+    checkState(str_contains($html, 'href="https://example.test/O&#039;Connor"')
+        && str_contains($html, 'href="https://example.test/x?one=1&amp;two=2"')
+        && str_contains($html, 'href="mailto:anonymous@example.test"') && str_contains($html, 'href="mailto:second@example.test"'),
+        "$mode renders saved URL and email links");
+    [$public, $hidden] = [$hidden, $public];
+}
+checkState(!validateAndFilterInput('<javascript:alert(1)>', 'html')['valid']
+    && !validateAndFilterInput('<https://example.test/x> <img src=x onerror=alert(1)>', 'html')['valid']
+    && validateAndFilterInput('正文<bad://example.test> <https://example.test/ invalid>', 'html')['data'] === '正文 '
+    && validateAndFilterInput('<div>安全</div><https://example.test/>', 'html')['data'] === '安全<https://example.test/>'
+    && threadBodyError('<a@b.test>') !== null, 'autolinks retain HTML filtering and visible body minimum');
+
 function checkHome(array $request, int $total, int $pages, int $current, array $ids): void
 {
     $_GET = $request;
@@ -332,5 +431,6 @@ checkState(adminEmptyTrash($db, 'reply') === 501
     && (int)$db->query('SELECT COUNT(*) FROM threads WHERE reply_count <> 1')->fetchColumn() === 501
     && (int)$db->query('SELECT COUNT(*) FROM threads WHERE reply_count <> 0 AND id >= 501')->fetchColumn() === 0,
     'chunked empty reply trash recount');
+echo "PASS soft delete and restore, nonempty replies, failed drafts and Markdown create/resubmit readback\n";
 echo "PASS forum properties: 21 posts, 96 mixed/repeated approvals, 16 reply mutations, view counts and reply positions\n";
 echo "PASS home counts, tab order, clamping, statement budget, failed reads and chunked moderation\n";

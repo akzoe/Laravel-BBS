@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import runpy
 import sqlite3
 import subprocess
 import tempfile
@@ -103,6 +104,15 @@ with tempfile.TemporaryDirectory(prefix="forum-boost-") as scratch:
         {"jsonrpc": "2.0", "id": 6, "method": "tools/call",
          "params": {"name": "database-query", "arguments": {"query": "SELECT 1"}}},
     ])
+    filters = [r"^search\.html$", r"Forum\SiteApi", "uri"]
+    matches = mcp(absent, [
+        {"jsonrpc": "2.0", "id": i, "method": "tools/call",
+         "params": {"name": "project-routes", "arguments": {"area": "web" if i == 2 else "api", "filter": value}}}
+        for i, value in enumerate(filters, 2)
+    ])
+    assert tool_result(matches[2])["routes"]["web"]["rewrite_rules"][0]["pattern"] == filters[0]
+    assert tool_result(matches[3])["routes"]["api"]
+    assert not tool_result(matches[4])["routes"]["api"]
     assert isolated[1]["result"]["serverInfo"]["name"] == "Laravel Boost"
     tools = {tool["name"]: tool for tool in isolated[2]["result"]["tools"]}
     assert set(tools) == {"project-routes", "search-docs"}
@@ -119,7 +129,17 @@ with tempfile.TemporaryDirectory(prefix="forum-boost-") as scratch:
     assert all("admin/threads" in route["uri"] for route in filtered["routes"]["api"])
     assert tool_failed(isolated[6])
 
-    database_file = scratch / "boost.sqlite"
+    refresh = runpy.run_path(str(root / "docker/refresh-boost-db-config.py"))
+    secret_path = scratch / "synthetic"
+    secret_path.write_bytes(b"  test\rvalue \t\r\n")
+    read_password = refresh["read_password"]
+    assert read_password(secret_path, "unused") == "  test\rvalue \t"
+    from unittest.mock import patch
+    with patch.dict(read_password.__globals__, run=lambda *args, **kwargs: subprocess.CompletedProcess(
+        args, 0, stdout=secret_path.read_bytes() if kwargs.get("binary") else None
+    )):
+        assert read_password(None, "mock") == "  test\rvalue \t"
+    database_file = scratch / "临时'$path.sqlite"
     connection = sqlite3.connect(database_file)
     connection.execute("CREATE TABLE boost_probe (id INTEGER PRIMARY KEY, label TEXT)")
     connection.execute("INSERT INTO boost_probe (label) VALUES ('kept')")
@@ -128,7 +148,7 @@ with tempfile.TemporaryDirectory(prefix="forum-boost-") as scratch:
     config = scratch / "database.php"
     config.write_text(
         "<?php\nreturn ['driver' => 'sqlite', 'database' => "
-        + json.dumps(str(database_file))
+        + refresh["php_literal"](str(database_file))
         + ", 'prefix' => ''];\n",
         encoding="utf-8",
     )
@@ -149,7 +169,7 @@ with tempfile.TemporaryDirectory(prefix="forum-boost-") as scratch:
     }
     connections = tool_result(configured[3])
     assert connections["default_connection"] == "forum"
-    assert {"forum", "sqlite"} <= set(connections["connections"])
+    assert {"forum", "sqlite"} == set(connections["connections"])
     schema = tool_result(configured[4])
     assert schema["engine"] == "sqlite"
     assert "boost_probe" in schema["tables"]

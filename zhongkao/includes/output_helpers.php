@@ -256,6 +256,27 @@ function formatTime($datetime) {
     }
 }
 
+function hasForumText(string $text): bool {
+    return preg_match('/[^\s\p{Cf}]/u', $text) === 1;
+}
+
+// 尖括号自动链接不是 HTML 标签或事件属性，在过滤完 HTML 后原样还原。
+function maskForumMarkdownLinks(string $input): array {
+    if (!str_contains($input, '<')) return [$input, []];
+
+    $prefix = bin2hex(random_bytes(16)) . ':';
+    $links = [];
+    $label = '[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?';
+    $email = '[a-z0-9.!#$%&\'*+/=?^_`{|}\~-]++@' . $label . '(?:\.' . $label . ')*';
+    $pattern = '~<(?:(?:https?|ftps?)://[^\s<>"]++|(?:mailto:)?' . $email . ')>~i';
+    $masked = preg_replace_callback($pattern, static function ($match) use (&$links, $prefix) {
+        $key = $prefix . count($links) . ':';
+        $links[$key] = $match[0];
+        return $key;
+    }, $input);
+    return [$masked ?? $input, $links];
+}
+
 /**
  * 增强的输入验证和过滤函数
  * @param mixed $input 输入数据
@@ -279,8 +300,8 @@ function validateAndFilterInput($input, $type = 'text', $max_length = null, $opt
     
     $input = trim((string)$input);
     
-    // 空值检查
-    if (empty($input) && !isset($options['allow_empty'])) {
+    // 文本在去除标签后判空，保留有效的单字回复“0”。
+    if ($type !== 'text' && empty($input) && !isset($options['allow_empty'])) {
         $result['error'] = '输入不能为空';
         return $result;
     }
@@ -297,6 +318,10 @@ function validateAndFilterInput($input, $type = 'text', $max_length = null, $opt
         return $result;
     }
     
+    if ($type === 'html') {
+        [$input, $links] = maskForumMarkdownLinks($input);
+    }
+
     // XSS防护 - 检测常见的XSS攻击模式
     $xss_patterns = [
         '/<script[^>]*>.*?<\/script>/is',
@@ -321,6 +346,10 @@ function validateAndFilterInput($input, $type = 'text', $max_length = null, $opt
         case 'text':
             // 移除危险的HTML标签，保留基本格式
             $input = strip_tags($input);
+            if (!isset($options['allow_empty']) && !hasForumText($input)) {
+                $result['error'] = '输入不能为空';
+                return $result;
+            }
             // 不在这里进行htmlspecialchars，让safeOutput函数处理
             break;
             
@@ -332,6 +361,7 @@ function validateAndFilterInput($input, $type = 'text', $max_length = null, $opt
             // 清理属性，只保留安全的属性
             $input = preg_replace('/(<a[^>]*?)(?:on\w+|javascript:|vbscript:)[^>]*?>/i', '$1>', $input);
             $input = preg_replace('/(<img[^>]*?)(?:on\w+|javascript:|vbscript:)[^>]*?>/i', '$1>', $input);
+            $input = strtr($input, $links);
             break;
             
         case 'email':

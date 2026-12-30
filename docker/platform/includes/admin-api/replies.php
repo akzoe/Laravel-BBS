@@ -182,8 +182,8 @@ function platform_admin_reply_write_ops(string $operation, PDO $db, string $site
             }
             platform_api_ensure_reply($db, $id);
             $reply = $operation === 'approveReply'
-                ? platform_moderate_reply($db, $id, 'normal', 'approve_reply')
-                : platform_moderate_reply($db, $id, 'rejected', 'reject_reply', $input['reason'] ?? '未通过审核，请核对发帖规则。');
+                ? platform_moderate_reply($db, $id, 'normal', 'approve_reply', '', $site)
+                : platform_moderate_reply($db, $id, 'rejected', 'reject_reply', $input['reason'] ?? '未通过审核，请核对发帖规则。', $site);
             platform_api_response(200, ['site' => $site, 'reply' => $reply]);
         }
 

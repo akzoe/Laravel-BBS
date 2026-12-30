@@ -3,7 +3,7 @@ if (!defined('ADMIN_INIT')) {
     die('Access denied');
 }
 
-const ADMIN_INVITE_STATUS = "CASE WHEN status = 'active' AND (used_by IS NOT NULL OR used_at IS NOT NULL) THEN 'inconsistent' ELSE status END";
+const ADMIN_INVITE_STATUS = "CASE WHEN status = 'active' AND (used_by IS NOT NULL OR recipient_user_id IS NOT NULL OR used_at IS NOT NULL) THEN 'inconsistent' ELSE status END";
 
 function getInviteFilters(array $input): array {
     $filters = [];
@@ -86,9 +86,9 @@ function getInviteStats($pdo, $where_data = ['where' => '1=1', 'params' => []]) 
 
         $sql = "SELECT
             COUNT(*) as total,
-            COUNT(CASE WHEN status = 'active' AND used_by IS NULL AND used_at IS NULL THEN 1 END) as unused,
+            COUNT(CASE WHEN status = 'active' AND used_by IS NULL AND recipient_user_id IS NULL AND used_at IS NULL THEN 1 END) as unused,
             COUNT(CASE WHEN status = 'used' THEN 1 END) as used,
-            COUNT(DISTINCT CASE WHEN status = 'used' THEN used_by END) as unique_users
+            COUNT(DISTINCT CASE WHEN status = 'used' THEN recipient_user_id END) as unique_users
             FROM invite_codes
             WHERE " . $where_data['where'];
 

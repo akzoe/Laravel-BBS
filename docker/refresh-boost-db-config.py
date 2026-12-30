@@ -14,16 +14,18 @@ import sys
 import tempfile
 
 
-def run(command, *, input_text=None, check=True):
+def run(command, *, input_text=None, check=True, binary=False):
     result = subprocess.run(
         command,
         input=input_text,
         capture_output=True,
-        text=True,
+        text=not binary,
     )
     if check and result.returncode:
-        detail = (result.stderr or result.stdout).strip()
-        raise SystemExit(f"{' '.join(command[:3])} failed: {detail}")
+        detail = result.stderr or result.stdout
+        if binary:
+            detail = detail.decode("utf-8", errors="replace")
+        raise SystemExit(f"{' '.join(command[:3])} failed: {detail.strip()}")
     return result
 
 
@@ -139,6 +141,14 @@ def write_config(path, config):
     os.chmod(path, 0o600)
 
 
+def read_password(path, web_id):
+    raw = path.read_bytes() if path else run(["docker", "exec", web_id, "cat", "/keys/db-pass"], binary=True).stdout
+    password = raw.rstrip(b"\r\n").decode("utf-8")
+    if not password:
+        raise SystemExit("database password is empty")
+    return password
+
+
 def main():
     default_output = Path.home() / ".config" / "forum-boost" / "database.php"
     parser = argparse.ArgumentParser(description=__doc__)
@@ -158,13 +168,7 @@ def main():
 
     web = inspect(container_id(args.project, args.web_service))
     database = inspect(container_id(args.project, args.db_service))
-    if args.password_file:
-        password = args.password_file.read_text(encoding="utf-8").strip()
-    else:
-        secret = run(["docker", "exec", web["Id"], "cat", "/keys/db-pass"])
-        password = secret.stdout.strip()
-    if not password:
-        raise SystemExit("database password is empty")
+    password = read_password(args.password_file, web["Id"])
 
     config = {
         "host": args.host or shared_address(web, database),

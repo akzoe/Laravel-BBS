@@ -74,8 +74,7 @@ function platform_activity_summary(PDO $db): array
                 COUNT(*) - COUNT(u.id) AS unidentified,
                 COUNT(CASE WHEN c.order_id IS NULL AND c.amount = 0 THEN 1 END) AS used_gifts
          FROM invite_codes c
-         LEFT JOIN live_payment_receipts r ON r.order_id = c.order_id
-         LEFT JOIN users u ON u.username = c.used_by AND (r.purchase_id IS NULL OR r.purchase_id <> BINARY c.used_by)
+         LEFT JOIN users u ON u.user_id = c.recipient_user_id
          WHERE c.status = 'used'"
     )->fetch();
 }
