@@ -30,7 +30,8 @@ esac
 [ "$#" -le 1 ] || exit 2
 
 php_syntax() {
-    find docker zhongkao laravel/src -type f -name '*.php' -exec php -l {} +
+    php -l laravel/artisan
+    find docker zhongkao laravel/src laravel/config laravel/boost-tools -type f -name '*.php' -exec php -l {} +
 }
 
 for script in docker/forum-local docker/forum-candidate docker/test-admin-isolated docker/verify; do

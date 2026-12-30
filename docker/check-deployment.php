@@ -15,30 +15,38 @@ function deployment_expect(bool $ok, string $message): void
 $root = dirname(__DIR__);
 $probe = <<<'SH'
 PATH=/dev/null
-export DOCKER_CONTEXT=other DOCKER_HOST=tcp://unavailable
+export DOCKER_CONTEXT=other DOCKER_HOST=tcp://unavailable COMPOSE_PROJECT_NAME=other COMPOSE_ENV_FILES=other.env
 os=$1
 shift
 action=$1
 uname() { echo "$os"; }
 dirname() { echo "${1%/*}"; }
 docker() {
-    [ -z "${DOCKER_HOST-}${DOCKER_CONTEXT-}" ] && [ "${COMPOSE_DISABLE_ENV_FILE-}" = 1 ] || exit 41
+    [ -z "${DOCKER_HOST-}${DOCKER_CONTEXT-}${COMPOSE_PROJECT_NAME-}${COMPOSE_ENV_FILES-}" ] && [ "${COMPOSE_DISABLE_ENV_FILE-}" = 1 ] || exit 41
     printf '%s\n' "$*"
     if [ "$action" = up ]; then return 42; fi
 }
 . "$0"
 SH;
-$shell = 'sh -c ' . escapeshellarg($probe) . ' ' . escapeshellarg(__DIR__ . '/forum-candidate');
+$shell = 'sh -c ' . escapeshellarg($probe) . ' ';
 foreach (['Darwin' => 'desktop-linux', 'Linux' => 'default'] as $os => $context) {
+    $localShell = $shell . escapeshellarg(__DIR__ . '/forum-local');
+    foreach (['config' => 'config --quiet', 'status' => 'ps', 'up' => 'config --quiet', 'down' => 'down'] as $args => $operation) {
+        $trace = [];
+        exec("$localShell $os $args < /dev/null", $trace, $status);
+        $prefix = "--context $context compose -p laravel-bbs-local -f compose.yaml -f compose.platform.yaml -f compose.sites.yaml";
+        deployment_expect($status === ($args === 'up' ? 42 : 0) && $trace === ["$prefix $operation"], "本地命令异常 $os $args");
+    }
+    $candidateShell = $shell . escapeshellarg(__DIR__ . '/forum-candidate');
     foreach (['config' => 'config --quiet', 'up' => 'config --quiet', 'down' => 'down', 'check trial-site' =>
         'exec -T --user www-data -e FORUM_LOCAL_SITE=trial-site web php /opt/release/fixed-sites.php verify'] as $args => $operation) {
         $trace = [];
-        exec("$shell $os $args < /dev/null", $trace, $status);
-        $prefix = "--context $context compose -p forum-php8-candidate -f compose.yaml -f compose.platform.yaml -f compose.sites.yaml -f compose.candidate.yaml";
+        exec("$candidateShell $os $args < /dev/null", $trace, $status);
+        $prefix = "--context $context compose -p laravel-bbs-candidate -f compose.yaml -f compose.platform.yaml -f compose.sites.yaml -f compose.candidate.yaml";
         deployment_expect($status === ($args === 'up' ? 42 : 0) && $trace === ["$prefix $operation"], "候选命令异常 $os $args");
     }
 }
-$local = 'http://127.0.0.1:18280';
+$local = 'http://127.0.0.1:18480';
 deployment_expect(release_origin_valid($local, ''), '本机候选地址应可用');
 deployment_expect(!release_origin_valid($local, 'wechat_pc'), '本机 HTTP 不能启用真实渠道');
 deployment_expect(release_origin_valid('https://forum.example.org:8443', 'alipay_pc'), '候选 HTTPS 地址被拒绝');

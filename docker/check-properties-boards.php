@@ -21,13 +21,13 @@ function getCurrentUser(): array { return ['id' => 1, 'username' => '读者', 'r
 function getSiteConfig(string $key): string { return '中考论坛'; }
 
 $inspect = $argv[1] ?? null;
-$catalog = $coffee = [];
+$catalog = $practice = [];
 $input = fopen(__DIR__ . '/../Docs/100-site-posts.jsonl', 'r');
 while (($line = fgets($input)) !== false) {
     $post = json_decode($line, true, 512, JSON_THROW_ON_ERROR);
     $site = $post['site'];
-    if ($site === 'coffee') $coffee[$post['external_id']] = $post;
     $slug = $post['category']['slug'];
+    if (isset(BOARD_QUESTIONS[$site][$slug])) $practice[$site][$post['external_id']] = $post;
     $catalog[$site][$slug] ??= ['slug' => $slug, 'name' => $post['category']['name'], 'titles' => []];
     $catalog[$site][$slug]['titles'][] = $post['title'];
 }
@@ -38,12 +38,22 @@ if ($inspect !== null) {
     exit;
 }
 
+foreach (['zhongkao', 'coffee'] as $site) {
+    checkBoard(isset($catalog[$site], BOARD_GROUPS[$site]), "Missing launch site $site");
+}
 foreach (BOARD_GROUPS as $site => $groups) {
-    $seen = [];
+    checkBoard((bool)$groups, "Empty group map $site");
+    $seen = $labels = [];
     foreach ($groups as $key => [$title, $slugs]) {
         checkBoard($key !== 'other' && preg_match('/^[a-z][a-z0-9-]*$/D', $key) && trim($title) !== '' && $slugs,
             "Invalid group $site/$key");
+        checkBoard(!isset($labels[trim($title)]), "Duplicate group label $site/$key");
+        $labels[trim($title)] = true;
         foreach ($slugs as $slug) {
+            // Only launch IDs have a closed catalog; administrators can add other slugs.
+            if (isset($catalog[$site]) && preg_match('/^' . preg_quote($site, '/') . '-t[0-9]{2}$/D', $slug)) {
+                checkBoard(isset($catalog[$site][$slug]), "Unknown board $site/$slug");
+            }
             checkBoard(!isset($seen[$slug]), "Duplicate board $site/$slug");
             $seen[$slug] = true;
         }
@@ -54,15 +64,24 @@ foreach (BOARD_GROUPS as $site => $groups) {
 checkBoard(boardParent('zhongkao', 'zhongkao-t08')['name'] === '语文'
     && boardParent('zhongkao', 'zhongkao-t10')['name'] === '数学', 'Reading and word problems');
 $sets = 0;
-foreach (['zhongkao', 'coffee'] as $site) {
-    $boards = array_values($catalog[$site]);
+foreach (array_intersect_key($catalog, BOARD_GROUPS) as $site => $categories) {
+    $boards = array_values($categories);
+    checkBoard(count($boards) === 10, "Launch board count $site");
+    $fresh = 'fresh';
+    $configured = array_merge(...array_column(BOARD_GROUPS[$site], 1));
+    while (in_array($fresh, $configured, true)) $fresh .= '-new';
     for ($mask = 0; $mask < 1 << count($boards); ++$mask) {
         $active = array_filter($boards, fn($index) => ($mask & (1 << $index)) !== 0, ARRAY_FILTER_USE_KEY);
-        $active[] = ['name' => '新增', 'slug' => 'fresh'];
-        $groups = boardGroups($site, array_reverse($active));
+        $active[] = ['name' => '新增', 'slug' => $fresh];
+        $ordered = array_reverse($active);
+        $groups = boardGroups($site, $ordered);
+        checkBoard($groups['other']['name'] === ($mask ? '其他版块' : ''), "Fallback $site mask=$mask");
         $actual = [];
         foreach ($groups as $key => $group) {
             checkBoard((bool)$group['children'], "Empty $key mask=$mask");
+            $members = $key === 'other' ? [$fresh] : BOARD_GROUPS[$site][$key][1];
+            $expectedRows = array_filter($ordered, fn($row) => in_array($row['slug'], $members, true));
+            checkBoard($group['children'] === array_values($expectedRows), "Admin order $site/$key mask=$mask");
             foreach ($group['children'] as $category) {
                 $actual[] = $category['slug'];
                 $parent = boardParent($site, $category['slug']);
@@ -130,22 +149,34 @@ foreach (['76', '81', '2', '0', '9999', ['76']] as $candidate) {
 }
 $db->exec('ALTER TABLE threads ADD COLUMN external_id TEXT; ALTER TABLE threads ADD COLUMN title TEXT');
 $insert = $db->prepare("INSERT INTO threads(category_id,status,external_id,title) VALUES (?,?,?,?)");
-foreach (array_reverse($coffee) as $id => $post) {
-    $insert->execute([100 + $post['category']['sort'], $post['status'], $id, $post['title']]);
-}
 checkBoard(count(boardGroups('coffee', $catalog['coffee'])) === 4, 'Coffee navigation');
-foreach ($catalog['coffee'] as $slug => $category) {
-    $prefix = "pack:coffee:$slug:";
-    $exercise = $coffee[$prefix . 'template'];
-    $category['id'] = 100 + $exercise['category']['sort'];
-    $links = boardPractice($db, 'coffee', $category);
-    checkBoard(array_column($links, 'external_id') === [$prefix . 'template', $prefix . 'case', $prefix . 'selftest'], "Practice order $slug");
-    checkBoard(!empty(BOARD_QUESTIONS['coffee'][$slug]) && !boardPractice($db, 'zhongkao', $category), "Site isolation $slug");
-    checkBoard(preg_match('~## 下一步.*?\[([^]]+)\]\(thread\.php\?external_id=([^)]+)\)~s', $exercise['body'], $next)
-        && ($coffee[$next[2]]['title'] ?? null) === $next[1] && $next[2] !== $exercise['external_id'], "Next exercise $slug");
-    $db->exec("UPDATE threads SET status='reviewing' WHERE id=" . $links['动手练习']['id']);
-    $db->exec("UPDATE threads SET category_id=999 WHERE id=" . $links['看错例']['id']);
-    $db->exec("DELETE FROM threads WHERE id=" . $links['做自测']['id']);
-    checkBoard(!boardPractice($db, 'coffee', $category), "Unpublished, moved or missing practice $slug");
+checkBoard(!array_diff_key($catalog['coffee'], BOARD_QUESTIONS['coffee']), 'Missing coffee practice');
+foreach (BOARD_QUESTIONS as $site => $questions) {
+    $posts = $practice[$site] ?? [];
+    foreach (array_reverse($posts) as $id => $post) {
+        $insert->execute([100 + $post['category']['sort'], $post['status'], $id, $post['title']]);
+    }
+    $prompts = [];
+    foreach ($questions as $slug => $question) {
+        checkBoard(isset($catalog[$site][$slug]) && is_string($question) && !empty(trim($question)), "Invalid practice $site/$slug");
+        checkBoard(!isset($prompts[trim($question)]), "Duplicate practice question $site/$slug");
+        $prompts[trim($question)] = true;
+        $prefix = "pack:$site:$slug:";
+        $exercise = $posts[$prefix . 'template'];
+        $category = ['id' => 100 + $exercise['category']['sort'], 'slug' => $slug];
+        $links = boardPractice($db, $site, $category);
+        checkBoard(array_column($links, 'external_id') === [$prefix . 'template', $prefix . 'case', $prefix . 'selftest'], "Practice order $slug");
+        foreach (['unmapped', 'zhongkao', 'coffee'] as $other) {
+            if ($other !== $site) checkBoard(!boardPractice($db, $other, $category), "Site isolation $other/$slug");
+        }
+        if ($site === 'coffee') {
+            checkBoard(preg_match('~## 下一步.*?\[([^]]+)\]\(thread\.php\?external_id=([^)]+)\)~s', $exercise['body'], $next)
+                && ($posts[$next[2]]['title'] ?? null) === $next[1] && $next[2] !== $exercise['external_id'], "Next exercise $slug");
+        }
+        $db->exec("UPDATE threads SET status='reviewing' WHERE id=" . $links['动手练习']['id']);
+        $db->exec("UPDATE threads SET category_id=999 WHERE id=" . $links['看错例']['id']);
+        $db->exec("DELETE FROM threads WHERE id=" . $links['做自测']['id']);
+        checkBoard(!boardPractice($db, $site, $category), "Unpublished, moved or missing practice $slug");
+    }
 }
-echo "PASS $sets active board sets, directory, API, posting defaults and coffee practice links\n";
+echo "PASS $sets active board sets, directory, API, posting defaults and practice links\n";

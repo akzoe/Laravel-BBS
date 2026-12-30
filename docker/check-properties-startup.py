@@ -34,6 +34,7 @@ with tempfile.TemporaryDirectory(dir=root / 'tmp') as scratch:
             args = [command] if command == 'seed-pilots' or not targets[0] else [command, *targets]
             probe = """
                 PATH=/dev/null
+                uname() { echo Linux; }
                 dirname() { echo "${1%/*}"; }
                 calls=0
                 docker() {

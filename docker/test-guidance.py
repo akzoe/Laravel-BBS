@@ -2,6 +2,7 @@
 from pathlib import Path
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -18,16 +19,18 @@ def worktree_vendor():
         if (local / name).read_bytes() != (primary / name).read_bytes():
             raise SystemExit(f"Different {name} in main worktree. Install dependencies in this checkout.")
 
-    def packages(manifest):
+    def packages(entries):
         return sorted((p["name"], p["version"], p.get("source", {}).get("reference"),
-                       p.get("dist", {}).get("reference")) for p in manifest["packages"])
+                       p.get("dist", {}).get("reference")) for p in entries)
 
     manifest = primary / "vendor/composer/installed.json"
     if not manifest.is_file():
         raise SystemExit("Missing main worktree dependencies. Run composer install --no-dev in laravel/.")
     installed = json.loads(manifest.read_bytes())
-    if installed["dev"] or packages(installed) != packages(json.loads((local / "composer.lock").read_bytes())):
-        raise SystemExit("Main worktree dependencies do not match composer.lock. Install with --no-dev.")
+    lock = json.loads((local / "composer.lock").read_bytes())
+    expected = lock["packages"] + (lock["packages-dev"] if installed["dev"] else [])
+    if packages(installed["packages"]) != packages(expected):
+        raise SystemExit("Main worktree dependencies do not match composer.lock. Reinstall dependencies.")
     return primary / "vendor"
 
 
@@ -48,8 +51,8 @@ def stage_vendor(source, target):
                 shutil.copytree(path, dest)
 
 
-def verify(case, expected_error=None):
-    result = subprocess.run(["docker/verify"], cwd=copy, stdout=subprocess.PIPE,
+def verify(case, expected_error=None, *, args=()):
+    result = subprocess.run(["docker/verify", *args], cwd=copy, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True)
     if expected_error is None:
         passed = result.returncode == 0
@@ -89,6 +92,46 @@ with tempfile.TemporaryDirectory(dir=root / "tmp") as scratch:
     spec.write_text(original + "\n# description only\n")
     verify("无 Markdown、Cursor 规则和技能，接口只改注释")
     spec.write_text(original)
+    boards = copy / "docker/check-properties-boards.php"
+    moved = boards.with_suffix(".disabled")
+    boards.rename(moved)
+    verify("缺少已登记的属性检查", "missing=['check-properties-boards.php']")
+    moved.rename(boards)
+    unregistered = boards.with_name("check-properties-new.php")
+    while unregistered.exists():
+        unregistered = unregistered.with_suffix(".new.php")
+    unregistered.write_text("<?php\n")
+    verify("未登记的属性检查", f"unmapped=[{unregistered.name!r}]")
+    unregistered.unlink()
+    # Run the selector directly: the broader launch-content check would mask this regression.
+    posts = copy / "Docs/100-site-posts.jsonl"
+    with (root / "Docs/100-site-posts.jsonl").open() as source, posts.open("w") as subset:
+        for line in source:
+            if json.loads(line)["site"] != "zhongkao":
+                subset.write(line)
+    verify("缺少中考首发站", "Missing launch site zhongkao", args=("properties", "boards"))
+    shutil.copy2(root / "Docs/100-site-posts.jsonl", posts)
+    verify("恢复首发站", args=("properties", "boards"))
+    groups = copy / "zhongkao/includes/board-groups.php"
+    valid_groups = groups.read_text()
+    entry = re.search(r'''(['"])coffee-t09\1''', valid_groups.partition("const BOARD_QUESTIONS")[0])
+    if not entry:
+        raise SystemExit("Missing coffee-t09 in BOARD_GROUPS mutation fixture")
+    extension = "coffee-club-t01"
+    while extension in valid_groups:
+        extension = "new-" + extension
+    for slug, expected in [("coffee-t00", "Unknown board coffee/coffee-t00"), (extension, None)]:
+        extra = f"'{slug}', "
+        if expected is None and "fresh" not in valid_groups:
+            extra += "'fresh', "
+        groups.write_text(valid_groups[:entry.start()] + extra + valid_groups[entry.start():])
+        verify(f"新增栏目 {slug}", expected)
+    groups.write_text(valid_groups)
+    boost_config = copy / "laravel/config/boost.php"
+    valid_config = boost_config.read_text()
+    boost_config.write_text(valid_config + "\nfunction broken(\n")
+    verify("Boost 配置语法错误", "laravel/config/boost.php")
+    boost_config.write_text(valid_config)
     theme = copy / "zhongkao/assets/css/forum-theme.css"
     css = theme.read_text()
     theme.write_text(css.replace("--forum-ink:", "--forum-wrong:"))

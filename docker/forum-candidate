@@ -7,10 +7,10 @@ case "$(uname -s)" in
     Linux) context=default ;;
     *) printf '需要 macOS 或 Linux。\n' >&2; exit 2 ;;
 esac
-unset DOCKER_HOST DOCKER_CONTEXT
+unset DOCKER_HOST DOCKER_CONTEXT COMPOSE_PROJECT_NAME COMPOSE_ENV_FILES
 
 candidate_compose() {
-    COMPOSE_DISABLE_ENV_FILE=1 docker --context "$context" compose -p forum-php8-candidate \
+    COMPOSE_DISABLE_ENV_FILE=1 docker --context "$context" compose -p laravel-bbs-candidate \
         -f compose.yaml -f compose.platform.yaml -f compose.sites.yaml -f compose.candidate.yaml "$@"
 }
 

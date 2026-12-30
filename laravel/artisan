@@ -16,7 +16,15 @@ if (!in_array($argv[1] ?? '', ['boost:mcp', 'boost:execute-tool'], true)) {
 }
 
 chdir(__DIR__);
+if (!is_file(__DIR__ . '/vendor/autoload.php')) {
+    fwrite(STDERR, "Install Laravel dependencies with composer --working-dir=laravel install.\n");
+    exit(1);
+}
 require __DIR__ . '/vendor/autoload.php';
+if (!class_exists(BoostServiceProvider::class)) {
+    fwrite(STDERR, "Laravel Boost requires development dependencies. Run composer --working-dir=laravel install without --no-dev.\n");
+    exit(1);
+}
 
 $app = Application::configure(basePath: __DIR__)
     ->withProviders([
